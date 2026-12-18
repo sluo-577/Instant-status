@@ -135,6 +135,10 @@
     box-shadow: 0 2px 6px rgba(0,0,0,.05);
   }
   .emojipick button:active { transform: scale(.9); }
+  #gifResults { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px;
+    max-height: 46vh; overflow-y: auto; }
+  #gifResults img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; cursor: pointer; }
+  .powered { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 8px; }
   #emojiInput {
     width: 100%; border: 2px solid #e5e7eb; border-radius: 14px; padding: 12px;
     font-size: 20px; margin-top: 10px; background: #fff; text-align: center;
@@ -214,12 +218,11 @@
       <button class="primary" id="emojiGoBtn">Add emoji</button>
     </div>
     <div id="paneGif" class="hidden">
-      <p class="hint">Upload a GIF from your phone (under 1.5 MB). It will move
-        on your person’s screen. Free, no AI.</p>
-      <label class="uploadbtn" for="gifInput">🎞 Choose a GIF</label>
-      <input id="gifInput" type="file" accept="image/gif" class="hidden">
-      <div id="gifPreview" style="text-align:center;margin-top:10px"></div>
-      <button class="primary hidden" id="gifGoBtn">Add GIF</button>
+      <p class="hint">Search GIFs, like in WhatsApp. Tap one to add and send it.</p>
+      <input id="gifSearchInput" placeholder="e.g. tired cat" maxlength="60" autocomplete="off">
+      <button class="primary" id="gifSearchBtn">Search 🔍</button>
+      <div id="gifResults"></div>
+      <div class="powered">Powered by GIPHY</div>
     </div>
     <button class="ghost" id="moodCancelBtn">Cancel</button>
     <p class="error" id="moodError"></p>
@@ -419,7 +422,7 @@ function buildGrid() {
   });
   myCustom.forEach(c => {
     const b = document.createElement('button');
-    if (c.image) { b.classList.add('has-img'); b.innerHTML = `<img src="${c.image}" alt="${c.label}">`; }
+    if (c.image || c.imageUrl) { b.classList.add('has-img'); b.innerHTML = `<img src="${c.image || c.imageUrl}" alt="${c.label}">`; }
     else b.textContent = c.emoji;
     b.dataset.status = 'custom:' + c.id; b.title = c.label;
     b.onclick = () => sendStatus('custom:' + c.id, b);
@@ -531,7 +534,7 @@ function memberCustomEmoji(m) {
 function memberStatusImg(m) {
   if (m.status && m.status.startsWith('custom:')) {
     const c = (m.custom || []).find(x => x.id === m.status.slice(7));
-    if (c) return c.image;
+    if (c) return c.image || c.imageUrl || null;
   }
   if (m.pack) return m.pack[m.status] || m.pack.base;
   if (m.avatar === 'me') return charImg(m.status);
@@ -578,21 +581,33 @@ $('emojiGoBtn').onclick = () => {
   $('emojiInput').value = '';
   addCustom({ emoji: e, label: e });
 };
-let gifData = null;
-$('gifInput').onchange = (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  if (f.size > 1.5 * 1024 * 1024) { $('moodError').textContent = 'That GIF is too big — under 1.5 MB please'; return; }
-  const reader = new FileReader();
-  reader.onload = () => {
-    gifData = reader.result;
-    $('gifPreview').innerHTML = `<img src="${gifData}" alt="" style="max-width:160px;border-radius:16px">`;
-    $('gifGoBtn').classList.remove('hidden');
-  };
-  reader.readAsDataURL(f);
-};
-$('gifGoBtn').onclick = () => { if (gifData) addCustom({ image: gifData, label: 'GIF' }); };
+async function gifSearch() {
+  const q = $('gifSearchInput').value.trim();
+  if (!q) return;
+  const btn = $('gifSearchBtn');
+  btn.disabled = true; btn.textContent = 'Searching…';
+  $('moodError').textContent = '';
+  try {
+    const r = await fetch('/api/gif-search?q=' + encodeURIComponent(q));
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error === 'gif search not set up'
+      ? 'GIF search is not switched on yet' : (data.error || 'search failed'));
+    const box = $('gifResults');
+    box.innerHTML = '';
+    if (!data.results.length) box.innerHTML = '<p class="hint">No GIFs found — try other words</p>';
+    data.results.forEach(g => {
+      const img = document.createElement('img');
+      img.src = g.preview; img.alt = g.title; img.loading = 'lazy';
+      img.onclick = () => addCustom({ imageUrl: g.full, label: q });
+      box.appendChild(img);
+    });
+  } catch (e) {
+    $('moodError').textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = 'Search 🔍';
+}
+$('gifSearchBtn').onclick = gifSearch;
+$('gifSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') gifSearch(); });
 $('moodCancelBtn').onclick = () => $('moodModal').classList.add('hidden');
 $('moodGoBtn').onclick = async () => {
   const mood = $('moodInput').value.trim();

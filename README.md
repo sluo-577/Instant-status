@@ -105,3 +105,15 @@ to their space. Daily limits: 3 packs per connection, 20 new faces per
 person, 100 generations total (set `GEN_DAILY_CAP` to change the last one).
 Without `FAL_KEY`, the app still works with emoji/built-in character and
 shows "not switched on yet" for generation.
+
+## GIF search (GIPHY)
+
+The ＋ button's GIF tab searches GIPHY, like WhatsApp. It needs a free
+GIPHY API key (beta key: 100 searches/hour, no fee):
+
+1. Create an account at developers.giphy.com and create an app / API key.
+2. In Render → your service → Environment, add `GIPHY_KEY` with that key.
+3. Never put the key in chat, GitHub, or app code.
+
+Without the key the GIF tab says "not switched on yet". Emoji statuses and
+AI faces are unaffected.

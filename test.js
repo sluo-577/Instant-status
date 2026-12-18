@@ -9,7 +9,7 @@ const BASE = `http://localhost:${PORT}`;
 const dataFile = path.join(os.tmpdir(), `instant-status-test-${Date.now()}.json`);
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, MOCK_GENERATION: '1' },
+  env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, MOCK_GENERATION: '1', MOCK_GIPHY: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -97,9 +97,16 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       { userId: 'user-aaaa-1111', status: 'custom:' + emojiAdd.data.item.id });
     check('emoji status can be sent', sentEmoji.status === 200);
 
+    const gifSearch = await fetch(BASE + '/api/gif-search?q=tired').then(r => r.json());
+    check('GIF search returns results', gifSearch.results.length === 1);
+
+    const gifUrlAdd = await api(`/api/rooms/${roomId}/custom-add`,
+      { userId: 'user-aaaa-1111', label: 'tired', imageUrl: gifSearch.results[0].full });
+    check('searched GIF can be added', gifUrlAdd.status === 201 && !!gifUrlAdd.data.item.imageUrl);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
-    check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 3 && !!partner.statusAt);
+    check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);
   } catch (e) {
     console.error(e); failures++;
   } finally {

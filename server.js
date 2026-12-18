@@ -148,6 +148,10 @@ const PACK_KEYS = ['base', ...STATUSES];
 function isDataImage(v, max = 400 * 1024) {
   return typeof v === 'string' && v.length < max && /^data:image\/(jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(v);
 }
+function isGiphyUrl(v) {
+  return typeof v === 'string' && v.length < 500 &&
+    /^https:\/\/media[0-9]*\.giphy\.com\//.test(v);
+}
 function validPack(pack) {
   if (!pack || typeof pack !== 'object') return null;
   const out = {};
@@ -158,10 +162,10 @@ function validCustom(list) {
   if (!Array.isArray(list)) return [];
   return list.slice(0, 30).filter(c => c && /^[a-z0-9-]{4,40}$/.test(c.id || '') &&
     typeof c.label === 'string' && c.label.length <= 40 &&
-    (isDataImage(c.image, 2 * 1024 * 1024) ||
+    (isDataImage(c.image, 2 * 1024 * 1024) || isGiphyUrl(c.imageUrl) ||
      (typeof c.emoji === 'string' && c.emoji.length >= 1 && c.emoji.length <= 16)))
-    .map(c => c.image
-      ? { id: c.id, label: c.label, image: c.image }
+    .map(c => c.image ? { id: c.id, label: c.label, image: c.image }
+      : c.imageUrl ? { id: c.id, label: c.label, imageUrl: c.imageUrl }
       : { id: c.id, label: c.label, emoji: c.emoji });
 }
 const genCounts = new Map();
@@ -268,6 +272,35 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, roomView(rooms[id], userId));
     }
 
+    if (p === '/api/gif-search' && req.method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
+      if (!q) return sendJson(res, 400, { error: 'type something to search' });
+      if (process.env.MOCK_GIPHY === '1') {
+        return sendJson(res, 200, { results: [{
+          id: 'mock1', title: q,
+          preview: 'https://media.giphy.com/media/mock/giphy.gif',
+          full: 'https://media.giphy.com/media/mock/giphy.gif',
+        }] });
+      }
+      if (!process.env.GIPHY_KEY) return sendJson(res, 503, { error: 'gif search not set up' });
+      try {
+        const api = 'https://api.giphy.com/v1/gifs/search?api_key=' +
+          encodeURIComponent(process.env.GIPHY_KEY) +
+          '&q=' + encodeURIComponent(q) + '&limit=24&rating=pg-13&lang=en';
+        const r = await fetch(api);
+        if (!r.ok) return sendJson(res, 502, { error: 'GIF search failed (' + r.status + ')' });
+        const data = await r.json();
+        const results = (data.data || []).map(g => ({
+          id: g.id, title: g.title || q,
+          preview: g.images?.fixed_height_small?.url || g.images?.fixed_height?.url,
+          full: g.images?.fixed_height?.url || g.images?.original?.url,
+        })).filter(g => g.preview && g.full);
+        return sendJson(res, 200, { results });
+      } catch {
+        return sendJson(res, 502, { error: 'GIF search failed' });
+      }
+    }
+
     const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|custom-add|sync)$/);
     if (m) {
       const room = rooms[m[1]];
@@ -303,12 +336,14 @@ const server = http.createServer(async (req, res) => {
 
       if (action === 'custom-add' && req.method === 'POST') {
         // Add your own emoji or GIF as a status — no AI, no cost.
-        const { userId, label, image, emoji } = await readBody(req, 3 * 1024 * 1024);
+        const { userId, label, image, imageUrl, emoji } = await readBody(req, 3 * 1024 * 1024);
         const member = room.members[userId];
         if (!member) return sendJson(res, 403, { error: 'not a member' });
         const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 40) : '';
         let item = null;
-        if (isDataImage(image, 2 * 1024 * 1024)) {
+        if (isGiphyUrl(imageUrl)) {
+          item = { id: 'c-' + crypto.randomBytes(4).toString('hex'), label: cleanLabel || 'GIF', imageUrl };
+        } else if (isDataImage(image, 2 * 1024 * 1024)) {
           item = { id: 'c-' + crypto.randomBytes(4).toString('hex'), label: cleanLabel || 'GIF', image };
         } else if (typeof emoji === 'string' && emoji.trim().length >= 1 && emoji.trim().length <= 16) {
           item = { id: 'c-' + crypto.randomBytes(4).toString('hex'), label: cleanLabel || emoji.trim(), emoji: emoji.trim() };
