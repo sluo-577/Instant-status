@@ -281,9 +281,23 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/widget' && req.method === 'GET') {
       // Small read-only summary for a home-screen widget (Scriptable).
-      const room = rooms[url.searchParams.get('room') || ''];
+      const roomId = url.searchParams.get('room') || '';
       const userId = url.searchParams.get('user') || '';
-      if (!room || !room.members[userId]) return sendJson(res, 403, { error: 'not a member' });
+      if (!/^[a-z0-9]{6,16}$/.test(roomId) || !validUserId(userId)) {
+        return sendJson(res, 403, { error: 'not a member' });
+      }
+      let room = rooms[roomId];
+      if (!room) {
+        // Self-heal after a free-hosting reset: the widget script holds
+        // the space key, so recreate the same space for its owner.
+        room = { id: roomId, createdAt: Date.now(), members: {} };
+        rooms[roomId] = room;
+      }
+      if (!room.members[userId]) {
+        if (Object.keys(room.members).length >= 2) return sendJson(res, 403, { error: 'not a member' });
+        room.members[userId] = { avatar: '💛', status: null, statusAt: null, push: null, pack: null, custom: [] };
+        save();
+      }
       const origin = 'https://' + (req.headers.host || 'instant-status.onrender.com');
       const summarise = (m) => {
         if (!m) return null;

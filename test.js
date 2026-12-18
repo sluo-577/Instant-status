@@ -115,6 +115,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     check('joining a known code recreates the space after a reset',
       restored.status === 200 && restored.data.id === 'restore99');
 
+    const widgetHeal = await fetch(BASE + '/api/widget?room=heal1234&user=user-aaaa-1111').then(r => r.json());
+    check('widget recreates its space after a reset', !!widgetHeal.me && widgetHeal.partner === null);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
     check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);
