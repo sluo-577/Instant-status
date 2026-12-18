@@ -373,6 +373,7 @@ async function api(path, opts = {}) {
 }
 
 // ----- setup screen -----
+const AVATAR_SUGGESTIONS = ['😊','🦊','🐶','🐱','🐰','🦄','🐼','💛'];
 const avatarsEl = $('avatars');
 function renderAvatars() {
   avatarsEl.innerHTML = '';
