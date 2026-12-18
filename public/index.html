@@ -356,6 +356,17 @@ let mySpaces = [];
 try { mySpaces = JSON.parse(localStorage.getItem('ah-spaces') || '[]'); } catch (_) {}
 if (roomId && !mySpaces.includes(roomId)) mySpaces.push(roomId);
 function saveSpaces() { localStorage.setItem('ah-spaces', JSON.stringify(mySpaces)); }
+// Remember my avatar for each space on this phone, so restoring a
+// space after a server reset brings back the same face.
+let spaceAvatars = {};
+try { spaceAvatars = JSON.parse(localStorage.getItem('ah-space-avatars') || '{}'); } catch (_) {}
+function rememberAvatar(room, av) {
+  if (!room || !av) return;
+  spaceAvatars[room] = av;
+  localStorage.setItem('ah-space-avatars', JSON.stringify(spaceAvatars));
+  localStorage.setItem('is-avatar', av);
+}
+function avatarFor(room) { return spaceAvatars[room] || avatar; }
 saveSpaces();
 let state = null;
 let events = null;
@@ -428,6 +439,7 @@ if (inviteRoom) {
 $('createBtn').onclick = async () => {
   try {
     const room = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }) });
+    rememberAvatar(room.id, avatar);
     enterRoom(room.id, room);
     toast('Now tap 🔗 to invite your person');
   } catch (e) { $('setupError').textContent = e.message; }
@@ -436,7 +448,7 @@ $('joinBtn').onclick = async () => {
   const code = $('joinCode').value.trim().toLowerCase();
   if (!code) return;
   try {
-    const room = await api(`/api/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }) });
+    const room = await api(`/api/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ userId, avatar: avatarFor(code), pack: myPack, custom: myCustom }) });
     enterRoom(room.id, room);
   } catch (e) {
     $('setupError').textContent = e.message === 'room is full'
@@ -525,6 +537,7 @@ function render() {
   const partner = state.members.find(m => m.id !== userId);
   if (me) {
     if (avatar !== me.avatar) { avatar = me.avatar; buildGrid(); }
+    rememberAvatar(roomId, me.avatar);
     const myImg = memberStatusImg(me);
     const myBase = memberBaseImg(me);
     $('myWho').innerHTML = myBase ? `<img src="${myBase}" alt="">` : me.avatar;
@@ -718,6 +731,7 @@ async function renderSpaces() {
     try {
       const st = await api(`/api/rooms/${id}/state?userId=${encodeURIComponent(userId)}`);
       const me = st.members.find(m => m.you);
+      if (me) rememberAvatar(id, me.avatar);
       const partner = st.members.find(m => !m.you);
       const partnerStatus = partner && partner.status
         ? (EMOJI[partner.status] || memberCustomEmoji(partner) || '💛') : '';
@@ -730,7 +744,7 @@ async function renderSpaces() {
       b.onclick = async () => {
         try {
           const st = await api(`/api/rooms/${id}/join`, {
-            method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }),
+            method: 'POST', body: JSON.stringify({ userId, avatar: avatarFor(id), pack: myPack, custom: myCustom }),
           });
           enterRoom(id, st);
         } catch (_) { toast('Could not restore — check your connection'); }
@@ -936,7 +950,7 @@ renderSpaces();
   } catch (_) {
     try {
       const st = await api(`/api/rooms/${roomId}/join`, {
-        method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }),
+        method: 'POST', body: JSON.stringify({ userId, avatar: avatarFor(roomId), pack: myPack, custom: myCustom }),
       });
       enterRoom(roomId, st);
     } catch (_) { /* stay on homepage */ }
