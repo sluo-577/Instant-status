@@ -152,6 +152,22 @@
   .spacerow .spacebtn { flex: 1; }
   .delbtn { border: 0; background: #fff; border-radius: 20px; padding: 0 16px;
     font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+  /* returning user: create-new-space shrinks to a quiet row at the bottom */
+  #newSpaceCard.compact { padding: 10px 14px; margin-top: 14px; box-shadow: none;
+    background: transparent; text-align: center; }
+  #newSpaceCard.compact #newSpaceTitle,
+  #newSpaceCard.compact .hint,
+  #newSpaceCard.compact .avatars,
+  #newSpaceCard.compact > div:not(:has(#avatarEmojiBtn)) { display: none; }
+  #newSpaceCard.compact #avatarEmojiBtn { width: 44px; height: 38px; font-size: 22px;
+    border-radius: 12px; vertical-align: middle; }
+  #newSpaceCard.compact #createBtn { width: auto; display: inline-block;
+    background: transparent; color: #9ca3af; font-size: 14px; font-weight: 500;
+    padding: 8px 10px; margin: 0; box-shadow: none; }
+  #newSpaceCard.compact .joinrow { justify-content: center; margin-top: 4px; }
+  #newSpaceCard.compact #joinCode { width: 130px; padding: 7px; font-size: 14px; }
+  #newSpaceCard.compact #joinBtn { padding: 7px 12px; font-size: 14px;
+    background: transparent; color: #9ca3af; }
   #avatarEmojiInput {
     width: 110px; border: 2px solid #e5e7eb; border-radius: 16px; padding: 10px;
     font-size: 34px; text-align: center; background: #fff;
@@ -195,7 +211,7 @@
     <div>Your spaces 💛</div>
     <div class="spaces" id="spacesList"></div>
   </div>
-  <div class="card">
+  <div class="card" id="newSpaceCard">
     <div id="newSpaceTitle">Create a new space</div>
     <p class="hint">First choose how you look in this space:</p>
     <div>Your emoji avatar</div>
@@ -627,6 +643,7 @@ function memberFace(m) {
   return img ? `<img src="${img}" alt="">` : (m.avatar === 'custom' || m.avatar === 'me' ? '💛' : m.avatar);
 }
 async function renderSpaces() {
+  $('newSpaceCard').classList.toggle('compact', !inviteRoom && mySpaces.length > 0);
   const card = $('spacesCard'), list = $('spacesList');
   if (inviteRoom || !mySpaces.length) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
@@ -773,6 +790,21 @@ $('emojiSearch').addEventListener('input', renderEmojiGrid);
 $('emojiCancelBtn').onclick = () => $('emojiModal').classList.add('hidden');
 
 renderSpaces();
+// Returning user: open straight inside the last space.
+(async () => {
+  if (inviteRoom || !roomId || !mySpaces.includes(roomId)) return;
+  try {
+    const st = await api(`/api/rooms/${roomId}/state?userId=${encodeURIComponent(userId)}`);
+    enterRoom(roomId, st);
+  } catch (_) {
+    try {
+      const st = await api(`/api/rooms/${roomId}/join`, {
+        method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }),
+      });
+      enterRoom(roomId, st);
+    } catch (_) { /* stay on homepage */ }
+  }
+})();
 </script>
 </body>
 </html>
