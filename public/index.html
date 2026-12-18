@@ -123,6 +123,22 @@
     font-size: 18px; margin-top: 10px; background: #fff;
   }
   .grid button.plus { font-size: 34px; color: #e11d48; border: 3px dashed #fda4af; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .tabs button {
+    border: 2px solid #e5e7eb; background: #fff; border-radius: 14px; padding: 11px 4px;
+    font-size: 15px; font-weight: 600; cursor: pointer; color: #374151;
+  }
+  .tabs button.selected { border-color: #f43f5e; background: #fff1f2; color: #e11d48; }
+  .emojipick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
+  .emojipick button {
+    border: 0; background: #fff; border-radius: 12px; font-size: 27px; padding: 8px 0; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,.05);
+  }
+  .emojipick button:active { transform: scale(.9); }
+  #emojiInput {
+    width: 100%; border: 2px solid #e5e7eb; border-radius: 14px; padding: 12px;
+    font-size: 20px; margin-top: 10px; background: #fff; text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -180,10 +196,31 @@
 
 <div id="moodModal" class="hidden">
   <div class="card">
-    <div style="font-size:19px;font-weight:600">New face ✨</div>
-    <p class="hint">Type the mood, and we’ll draw your character feeling it.</p>
-    <input id="moodInput" placeholder="e.g. tired" maxlength="40" autocomplete="off">
-    <button class="primary" id="moodGoBtn">Generate ✨</button>
+    <div style="font-size:19px;font-weight:600">Add a status ＋</div>
+    <div class="tabs">
+      <button id="tabAi" class="selected">✨ AI face</button>
+      <button id="tabEmoji">😊 Emoji</button>
+      <button id="tabGif">🎞 GIF</button>
+    </div>
+    <div id="paneAi">
+      <p class="hint">Type the mood, and we’ll draw your character feeling it.</p>
+      <input id="moodInput" placeholder="e.g. tired" maxlength="40" autocomplete="off">
+      <button class="primary" id="moodGoBtn">Generate ✨</button>
+    </div>
+    <div id="paneEmoji" class="hidden">
+      <p class="hint">Tap one, or type/paste your own emoji. Free, no AI.</p>
+      <div class="emojipick" id="emojiPick"></div>
+      <input id="emojiInput" placeholder="your emoji 😊" maxlength="16" autocomplete="off">
+      <button class="primary" id="emojiGoBtn">Add emoji</button>
+    </div>
+    <div id="paneGif" class="hidden">
+      <p class="hint">Upload a GIF from your phone (under 1.5 MB). It will move
+        on your person’s screen. Free, no AI.</p>
+      <label class="uploadbtn" for="gifInput">🎞 Choose a GIF</label>
+      <input id="gifInput" type="file" accept="image/gif" class="hidden">
+      <div id="gifPreview" style="text-align:center;margin-top:10px"></div>
+      <button class="primary hidden" id="gifGoBtn">Add GIF</button>
+    </div>
     <button class="ghost" id="moodCancelBtn">Cancel</button>
     <p class="error" id="moodError"></p>
   </div>
@@ -382,8 +419,8 @@ function buildGrid() {
   });
   myCustom.forEach(c => {
     const b = document.createElement('button');
-    b.classList.add('has-img');
-    b.innerHTML = `<img src="${c.image}" alt="${c.label}">`;
+    if (c.image) { b.classList.add('has-img'); b.innerHTML = `<img src="${c.image}" alt="${c.label}">`; }
+    else b.textContent = c.emoji;
     b.dataset.status = 'custom:' + c.id; b.title = c.label;
     b.onclick = () => sendStatus('custom:' + c.id, b);
     grid.appendChild(b);
@@ -447,7 +484,7 @@ function render() {
     $('myWho').innerHTML = myBase ? `<img src="${myBase}" alt="">` : me.avatar;
     const myBig = $('myBig');
     if (myImg) myBig.innerHTML = `<img src="${myImg}" alt="">`;
-    else myBig.textContent = me.status ? (EMOJI[me.status] || '💛') : '💭';
+    else myBig.textContent = me.status ? (EMOJI[me.status] || memberCustomEmoji(me) || '💛') : '💭';
     const myAgeHrs = me.statusAt ? (Date.now() - me.statusAt) / 3600000 : 0;
     myBig.style.opacity = !me.status ? 0.5 : myAgeHrs < 1 ? 1 : myAgeHrs < 3 ? 0.75 : 0.45;
     $('myWhen').textContent = me.status ? ago(me.statusAt) : '';
@@ -466,7 +503,7 @@ function render() {
   const big = $('partnerBig');
   const pImg = memberStatusImg(partner);
   if (pImg) big.innerHTML = `<img src="${pImg}" alt="">`;
-  else big.textContent = partner.status ? (EMOJI[partner.status] || '💛') : '💭';
+  else big.textContent = partner.status ? (EMOJI[partner.status] || memberCustomEmoji(partner) || '💛') : '💭';
   // fade old statuses so "current" is obvious at a glance
   const ageHrs = partner.statusAt ? (Date.now() - partner.statusAt) / 3600000 : 0;
   big.style.opacity = !partner.status ? 0.5 : ageHrs < 1 ? 1 : ageHrs < 3 ? 0.75 : 0.45;
@@ -486,6 +523,11 @@ function memberBaseImg(m) {
   if (m.avatar === 'me') return charImg('base');
   return null;
 }
+function memberCustomEmoji(m) {
+  if (!m.status || !m.status.startsWith('custom:')) return null;
+  const c = (m.custom || []).find(x => x.id === m.status.slice(7));
+  return c && c.emoji ? c.emoji : null;
+}
 function memberStatusImg(m) {
   if (m.status && m.status.startsWith('custom:')) {
     const c = (m.custom || []).find(x => x.id === m.status.slice(7));
@@ -496,7 +538,61 @@ function memberStatusImg(m) {
   return null;
 }
 
-// ----- new face from a typed mood -----
+// ----- add a status: AI face / emoji / GIF -----
+const EMOJI_CHOICES = ['🥱','🥰','😍','🤗','😌','🫠','😵‍💫','🥺','😭','🤣','😎','🤔',
+  '🙏','💪','🔥','🌧️','☕','🍰','🎮','📚','🚶','🛁','💤','🎉'];
+const emojiPick = $('emojiPick');
+EMOJI_CHOICES.forEach(e => {
+  const b = document.createElement('button');
+  b.textContent = e;
+  b.onclick = () => addCustom({ emoji: e, label: e });
+  emojiPick.appendChild(b);
+});
+function showPane(name) {
+  for (const [tab, pane] of [['tabAi','paneAi'], ['tabEmoji','paneEmoji'], ['tabGif','paneGif']]) {
+    $(tab).classList.toggle('selected', tab === name);
+    $(pane).classList.toggle('hidden', tab !== name);
+  }
+}
+$('tabAi').onclick = () => showPane('tabAi');
+$('tabEmoji').onclick = () => showPane('tabEmoji');
+$('tabGif').onclick = () => showPane('tabGif');
+async function addCustom(payload) {
+  try {
+    const { item } = await api(`/api/rooms/${roomId}/custom-add`, {
+      method: 'POST', body: JSON.stringify({ userId, ...payload }),
+    });
+    myCustom = [...myCustom, item].slice(-30);
+    localStorage.setItem('ah-custom', JSON.stringify(myCustom));
+    $('moodModal').classList.add('hidden');
+    buildGrid();
+    toast('Added 💛');
+    sendStatus('custom:' + item.id, grid.querySelector(`[data-status="custom:${item.id}"]`));
+  } catch (e) {
+    $('moodError').textContent = e.message;
+  }
+}
+$('emojiGoBtn').onclick = () => {
+  const e = $('emojiInput').value.trim();
+  if (!e) { $('moodError').textContent = 'Type or paste an emoji first'; return; }
+  $('emojiInput').value = '';
+  addCustom({ emoji: e, label: e });
+};
+let gifData = null;
+$('gifInput').onchange = (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (f.size > 1.5 * 1024 * 1024) { $('moodError').textContent = 'That GIF is too big — under 1.5 MB please'; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    gifData = reader.result;
+    $('gifPreview').innerHTML = `<img src="${gifData}" alt="" style="max-width:160px;border-radius:16px">`;
+    $('gifGoBtn').classList.remove('hidden');
+  };
+  reader.readAsDataURL(f);
+};
+$('gifGoBtn').onclick = () => { if (gifData) addCustom({ image: gifData, label: 'GIF' }); };
 $('moodCancelBtn').onclick = () => $('moodModal').classList.add('hidden');
 $('moodGoBtn').onclick = async () => {
   const mood = $('moodInput').value.trim();

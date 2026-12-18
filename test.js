@@ -84,9 +84,22 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       { userId: 'user-aaaa-1111', status: 'custom:' + custom.data.item.id });
     check('custom face can be sent as status', sentCustom.status === 200);
 
+    const emojiAdd = await api(`/api/rooms/${roomId}/custom-add`,
+      { userId: 'user-aaaa-1111', emoji: '🥱', label: '🥱' });
+    check('emoji status added free', emojiAdd.status === 201 && emojiAdd.data.item.emoji === '🥱');
+
+    const gifAdd = await api(`/api/rooms/${roomId}/custom-add`,
+      { userId: 'user-aaaa-1111', label: 'GIF', image: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' });
+    check('GIF status added free', gifAdd.status === 201 && gifAdd.data.item.image.startsWith('data:image/gif'));
+
+    await sleep(500);
+    const sentEmoji = await api(`/api/rooms/${roomId}/status`,
+      { userId: 'user-aaaa-1111', status: 'custom:' + emojiAdd.data.item.id });
+    check('emoji status can be sent', sentEmoji.status === 200);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
-    check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 1 && !!partner.statusAt);
+    check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 3 && !!partner.statusAt);
   } catch (e) {
     console.error(e); failures++;
   } finally {

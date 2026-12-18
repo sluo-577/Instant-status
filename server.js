@@ -146,7 +146,7 @@ function serveStatic(req, res, urlPath) {
 // fal.ai only to generate the character and are not stored by this server.
 const PACK_KEYS = ['base', ...STATUSES];
 function isDataImage(v, max = 400 * 1024) {
-  return typeof v === 'string' && v.length < max && /^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(v);
+  return typeof v === 'string' && v.length < max && /^data:image\/(jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(v);
 }
 function validPack(pack) {
   if (!pack || typeof pack !== 'object') return null;
@@ -157,8 +157,12 @@ function validPack(pack) {
 function validCustom(list) {
   if (!Array.isArray(list)) return [];
   return list.slice(0, 30).filter(c => c && /^[a-z0-9-]{4,40}$/.test(c.id || '') &&
-    typeof c.label === 'string' && c.label.length <= 40 && isDataImage(c.image))
-    .map(c => ({ id: c.id, label: c.label, image: c.image }));
+    typeof c.label === 'string' && c.label.length <= 40 &&
+    (isDataImage(c.image, 2 * 1024 * 1024) ||
+     (typeof c.emoji === 'string' && c.emoji.length >= 1 && c.emoji.length <= 16)))
+    .map(c => c.image
+      ? { id: c.id, label: c.label, image: c.image }
+      : { id: c.id, label: c.label, emoji: c.emoji });
 }
 const genCounts = new Map();
 function genAllowed(key, perDay) {
@@ -264,7 +268,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, roomView(rooms[id], userId));
     }
 
-    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|sync)$/);
+    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|custom-add|sync)$/);
     if (m) {
       const room = rooms[m[1]];
       if (!room) return sendJson(res, 404, { error: 'room not found' });
@@ -295,6 +299,24 @@ const server = http.createServer(async (req, res) => {
         const vc = validCustom(custom); if (vc.length) member.custom = vc;
         save(); broadcast(room.id, 'state', roomView(room, null));
         return sendJson(res, 200, roomView(room, userId));
+      }
+
+      if (action === 'custom-add' && req.method === 'POST') {
+        // Add your own emoji or GIF as a status — no AI, no cost.
+        const { userId, label, image, emoji } = await readBody(req, 3 * 1024 * 1024);
+        const member = room.members[userId];
+        if (!member) return sendJson(res, 403, { error: 'not a member' });
+        const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 40) : '';
+        let item = null;
+        if (isDataImage(image, 2 * 1024 * 1024)) {
+          item = { id: 'c-' + crypto.randomBytes(4).toString('hex'), label: cleanLabel || 'GIF', image };
+        } else if (typeof emoji === 'string' && emoji.trim().length >= 1 && emoji.trim().length <= 16) {
+          item = { id: 'c-' + crypto.randomBytes(4).toString('hex'), label: cleanLabel || emoji.trim(), emoji: emoji.trim() };
+        }
+        if (!item) return sendJson(res, 400, { error: 'send an emoji or a GIF under 1.5 MB' });
+        member.custom = [...(member.custom || []), item].slice(-30);
+        save(); broadcast(room.id, 'state', roomView(room, null));
+        return sendJson(res, 201, { item });
       }
 
       if (action === 'custom' && req.method === 'POST') {
@@ -344,7 +366,7 @@ const server = http.createServer(async (req, res) => {
         // notify the other person
         for (const [id, other] of Object.entries(room.members)) {
           if (id !== userId) {
-            sendPush(other, { title: STATUS_EMOJI[status] || '💛', body: ['me', 'custom'].includes(member.avatar) ? '💛' : member.avatar, roomId: room.id });
+            sendPush(other, { title: STATUS_EMOJI[status] || ((member.custom || []).find(c => 'custom:' + c.id === status) || {}).emoji || '💛', body: ['me', 'custom'].includes(member.avatar) ? '💛' : member.avatar, roomId: room.id });
           }
         }
         return sendJson(res, 200, roomView(room, userId));
