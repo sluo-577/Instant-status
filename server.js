@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Instant Status — tap an emoji, your person sees it instantly.
+ * allHours — tap an emoji, your person sees it instantly.
  *
  * One small Node server, no framework:
  *  - serves the PWA in ./public
@@ -246,4 +246,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`Instant Status listening on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`allHours listening on http://localhost:${PORT}`));

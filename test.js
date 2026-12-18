@@ -29,7 +29,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(600);
   try {
     const home = await fetch(BASE + '/');
-    check('home page loads', home.status === 200 && (await home.text()).includes('Instant Status'));
+    check('home page loads', home.status === 200 && (await home.text()).includes('allHours'));
 
     const charImg = await fetch(BASE + '/characters/hug.webp');
     check('character pack image loads', charImg.status === 200);

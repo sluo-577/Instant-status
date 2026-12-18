@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'instant-status-v2';
+const CACHE = 'allhours-v1';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/characters/base.webp'];
 
 self.addEventListener('install', (e) => {
@@ -32,7 +32,7 @@ self.addEventListener('push', (e) => {
     body: data.body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: 'instant-status',
+    tag: 'allhours',
     renotify: true,
   }));
 });

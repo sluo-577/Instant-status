@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Instant Status</title>
+<title>allHours</title>
 <meta name="theme-color" content="#fff7ed">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -98,7 +98,7 @@
 
 <!-- setup -->
 <section id="setup">
-  <h1>❤️ Instant Status</h1>
+  <h1>💛 allHours</h1>
   <p class="sub">Tap an emoji. Your person sees it instantly.<br>No typing, no words.</p>
   <div class="card">
     <div>Pick your character</div>
@@ -296,7 +296,7 @@ setInterval(render, 60000);
 $('shareBtn').onclick = async () => {
   const link = `${location.origin}/?room=${roomId}`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'Instant Status', text: '❤️', url: link }); return; } catch (_) {}
+    try { await navigator.share({ title: 'allHours', text: '❤️', url: link }); return; } catch (_) {}
   }
   try { await navigator.clipboard.writeText(link); toast('Invite link copied 🔗'); }
   catch (_) { toast(link); }

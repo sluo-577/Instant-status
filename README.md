@@ -1,4 +1,4 @@
-# ❤️ Instant Status
+# 💛 allHours
 
 Tap an emoji, your person sees it instantly. No typing, no words.
 
@@ -41,7 +41,7 @@ two phones. The easiest free option is [Render](https://render.com):
 1. Put this folder in a GitHub repository.
 2. On Render: **New → Web Service**, connect the repository.
    Render will read `render.yaml` and set everything up.
-3. Deploy. You get a public link like `https://instant-status.onrender.com`.
+3. Deploy. You get a public link like `https://allhours.onrender.com`.
 4. Open the link on your phone, create your space, tap 🔗 and send the
    invite link to your person.
 5. On iPhone: open the link in Safari → Share → **Add to Home Screen**.
