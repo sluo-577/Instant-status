@@ -1,0 +1,8 @@
+node_modules/
+data.json
+data.json.tmp
+.env
+characters/
+public/characters/
+public/icon-192.png
+public/icon-512.png

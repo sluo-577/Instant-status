@@ -1,0 +1,83 @@
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const PORT = 3457;
+const BASE = `http://localhost:${PORT}`;
+const dataFile = path.join(os.tmpdir(), `instant-status-test-${Date.now()}.json`);
+const server = spawn('node', ['server.js'], {
+  cwd: __dirname,
+  env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let failures = 0;
+function check(name, ok) {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`);
+  if (!ok) failures++;
+}
+async function api(pathname, body) {
+  const r = await fetch(BASE + pathname, body ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  } : {});
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  await sleep(600);
+  try {
+    const home = await fetch(BASE + '/');
+    check('home page loads', home.status === 200 && (await home.text()).includes('Instant Status'));
+
+    const charImg = await fetch(BASE + '/characters/hug.webp');
+    check('character pack image loads', charImg.status === 200);
+
+    const a = await api('/api/rooms', { userId: 'user-aaaa-1111', avatar: 'me' });
+    check('person A creates a room', a.status === 201 && !!a.data.id);
+    const roomId = a.data.id;
+
+    const b = await api(`/api/rooms/${roomId}/join`, { userId: 'user-bbbb-2222', avatar: '🐶' });
+    check('person B joins with the code', b.status === 200 && b.data.members.length === 2);
+
+    const c = await api(`/api/rooms/${roomId}/join`, { userId: 'user-cccc-3333', avatar: '🐰' });
+    check('third person is rejected (2 only)', c.status === 403);
+
+    // B listens for instant updates, then A taps "hungry"
+    const sse = await fetch(`${BASE}/api/rooms/${roomId}/events?userId=user-bbbb-2222`);
+    const reader = sse.body.getReader();
+    const decoder = new TextDecoder();
+    let received = '';
+    const reading = (async () => {
+      while (!received.includes('"hungry"')) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        received += decoder.decode(value);
+      }
+    })();
+    await sleep(200);
+    const sent = await api(`/api/rooms/${roomId}/status`, { userId: 'user-aaaa-1111', status: 'hungry' });
+    check('person A taps hungry', sent.status === 200);
+    await Promise.race([reading, sleep(3000)]);
+    check('person B receives it instantly over SSE', received.includes('"hungry"'));
+    reader.cancel().catch(() => {});
+
+    const bad = await api(`/api/rooms/${roomId}/status`, { userId: 'user-aaaa-1111', status: 'nope' });
+    check('invalid status rejected', bad.status === 400);
+
+    const stranger = await api(`/api/rooms/${roomId}/state?userId=user-zzzz-9999`);
+    check('non-member cannot read state', stranger.status === 403);
+
+    const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
+    const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
+    check('state shows partner status + time', partner.status === 'hungry' && !!partner.statusAt);
+  } catch (e) {
+    console.error(e); failures++;
+  } finally {
+    server.kill();
+    fs.rmSync(dataFile, { force: true });
+    console.log(failures ? `\n${failures} failure(s)` : '\nAll tests passed');
+    process.exit(failures ? 1 : 0);
+  }
+})();

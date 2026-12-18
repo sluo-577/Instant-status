@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: instant-status
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Optional, for push notifications. Generate with:
+      #   npx web-push generate-vapid-keys
+      # then set these three in the Render dashboard (Environment tab):
+      # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:you@example.com)

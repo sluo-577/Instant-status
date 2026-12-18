@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Instant Status</title>
+<meta name="theme-color" content="#fff7ed">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: linear-gradient(160deg, #fff7ed 0%, #ffe4e6 55%, #e0e7ff 100%);
+    color: #1f2937; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    user-select: none; -webkit-user-select: none;
+  }
+  .hidden { display: none !important; }
+  h1 { font-size: 28px; margin: 24px 0 4px; }
+  .sub { color: #6b7280; margin: 0 0 24px; text-align: center; }
+  .card {
+    background: rgba(255,255,255,.75); backdrop-filter: blur(8px);
+    border-radius: 24px; padding: 20px; width: 100%; max-width: 420px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.08);
+  }
+  .avatars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 8px 0 20px; }
+  .avatars button, .grid button {
+    border: 3px solid transparent; background: #fff; border-radius: 20px;
+    font-size: 40px; padding: 14px 0; cursor: pointer; line-height: 1;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06); transition: transform .08s, border-color .15s;
+  }
+  .avatars button:active, .grid button:active { transform: scale(.92); }
+  .avatars button.selected { border-color: #f43f5e; }
+  .grid button.selected { border-color: #f43f5e; background: #fff1f2; }
+  .primary {
+    width: 100%; border: 0; border-radius: 16px; padding: 16px;
+    font-size: 18px; font-weight: 600; cursor: pointer;
+    background: #f43f5e; color: #fff; margin-top: 8px;
+  }
+  .primary:active { transform: scale(.98); }
+  .joinrow { display: flex; gap: 8px; margin-top: 16px; }
+  .joinrow input {
+    flex: 1; min-width: 0; border: 2px solid #e5e7eb; border-radius: 14px;
+    padding: 13px; font-size: 17px; text-transform: lowercase; background: #fff;
+  }
+  .joinrow button {
+    border: 0; border-radius: 14px; padding: 0 20px; font-size: 17px;
+    font-weight: 600; background: #1f2937; color: #fff; cursor: pointer;
+  }
+  .error { color: #dc2626; text-align: center; min-height: 20px; margin: 12px 0 0; }
+  /* main screen */
+  #main { width: 100%; max-width: 440px; display: flex; flex-direction: column; flex: 1; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; }
+  .iconbtn {
+    border: 0; background: rgba(255,255,255,.8); width: 48px; height: 48px;
+    border-radius: 50%; font-size: 22px; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+  .iconbtn.off { opacity: .45; }
+  .partner {
+    text-align: center; margin: 18px 0 6px; flex: 1;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+  }
+  .partner .who { font-size: 34px; }
+  .partner .big { font-size: 132px; line-height: 1.15; transition: opacity .6s; }
+  .partner .big.pop { animation: pop .35s ease; }
+  @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .partner .when { color: #6b7280; font-size: 15px; min-height: 20px; }
+  .mine { text-align: center; font-size: 22px; margin: 6px 0 14px; color: #374151; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .grid button { font-size: 40px; padding: 12px 0; border-radius: 20px; }
+  .grid button img, .avatars button img {
+    width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; display: block;
+  }
+  .grid button.has-img, .avatars button.has-img { padding: 4px; }
+  .partner .big img {
+    width: min(58vw, 280px); aspect-ratio: 1; object-fit: cover;
+    border-radius: 32px; box-shadow: 0 14px 34px rgba(0,0,0,.14); display: block;
+  }
+  .partner .who img, .mine img {
+    width: 40px; height: 40px; object-fit: cover; border-radius: 50%; vertical-align: middle;
+  }
+  .mine img.status-img { width: 52px; height: 52px; border-radius: 14px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: #1f2937; color: #fff; padding: 12px 20px; border-radius: 999px;
+    font-size: 16px; opacity: 0; pointer-events: none; transition: all .25s; max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- setup -->
+<section id="setup">
+  <h1>❤️ Instant Status</h1>
+  <p class="sub">Tap an emoji. Your person sees it instantly.<br>No typing, no words.</p>
+  <div class="card">
+    <div>Pick your character</div>
+    <div class="avatars" id="avatars"></div>
+    <button class="primary" id="createBtn">Create our space</button>
+    <div class="joinrow">
+      <input id="joinCode" placeholder="invite code" autocomplete="off" autocapitalize="none">
+      <button id="joinBtn">Join</button>
+    </div>
+    <p class="error" id="setupError"></p>
+  </div>
+</section>
+
+<!-- main -->
+<section id="main" class="hidden">
+  <div class="topbar">
+    <button class="iconbtn" id="shareBtn" title="Invite your person">🔗</button>
+    <button class="iconbtn off" id="bellBtn" title="Notifications">🔔</button>
+  </div>
+  <div class="partner">
+    <div class="who" id="partnerWho">⏳</div>
+    <div class="big" id="partnerBig">💭</div>
+    <div class="when" id="partnerWhen"></div>
+  </div>
+  <div class="mine" id="mine"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STATUSES = [
+  ['busy','💼'], ['hungry','🍜'], ['sleepy','😴'], ['free','💬'],
+  ['happy','😊'], ['love','❤️'], ['hug','🫂'], ['sad','😢'],
+  ['sick','🤒'], ['home','🏠'], ['morning','☀️'], ['night','🌙'],
+];
+// 'me' = personal Memoji-style character pack (public/characters/)
+const AVATARS = ['me','🐱','🐶','🐰','🐻','🦊','🐼','🐸','🦉'];
+const charImg = (status) => `/characters/${status || 'base'}.webp`;
+const EMOJI = Object.fromEntries(STATUSES);
+
+let userId = localStorage.getItem('is-user');
+if (!userId) {
+  userId = (crypto.randomUUID ? crypto.randomUUID() : 'u' + Date.now() + Math.random().toString(36).slice(2));
+  localStorage.setItem('is-user', userId);
+}
+let avatar = localStorage.getItem('is-avatar') || AVATARS[0];
+let roomId = localStorage.getItem('is-room') || null;
+let state = null;
+let events = null;
+let lastPartnerStatusAt = null;
+
+const $ = (id) => document.getElementById(id);
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'something went wrong');
+  return data;
+}
+
+// ----- setup screen -----
+const avatarsEl = $('avatars');
+AVATARS.forEach(a => {
+  const b = document.createElement('button');
+  if (a === 'me') { b.classList.add('has-img'); b.innerHTML = `<img src="${charImg('base')}" alt="my character">`; }
+  else b.textContent = a;
+  if (a === avatar) b.classList.add('selected');
+  b.onclick = () => {
+    avatar = a; localStorage.setItem('is-avatar', a);
+    avatarsEl.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === b));
+  };
+  avatarsEl.appendChild(b);
+});
+
+const inviteRoom = new URLSearchParams(location.search).get('room');
+if (inviteRoom) $('joinCode').value = inviteRoom;
+
+$('createBtn').onclick = async () => {
+  try {
+    const room = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ userId, avatar }) });
+    enterRoom(room.id, room);
+    toast('Now tap 🔗 to invite your person');
+  } catch (e) { $('setupError').textContent = e.message; }
+};
+$('joinBtn').onclick = async () => {
+  const code = $('joinCode').value.trim().toLowerCase();
+  if (!code) return;
+  try {
+    const room = await api(`/api/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ userId, avatar }) });
+    enterRoom(room.id, room);
+  } catch (e) {
+    $('setupError').textContent = e.message === 'room is full'
+      ? 'That space already has 2 people' : 'Code not found — check it and try again';
+  }
+};
+
+// ----- main screen -----
+const grid = $('grid');
+function buildGrid() {
+  grid.innerHTML = '';
+  STATUSES.forEach(([key, emoji]) => {
+    const b = document.createElement('button');
+    if (avatar === 'me') { b.classList.add('has-img'); b.innerHTML = `<img src="${charImg(key)}" alt="${key}">`; }
+    else b.textContent = emoji;
+    b.dataset.status = key; b.title = key;
+    b.onclick = () => sendStatus(key, b);
+    grid.appendChild(b);
+  });
+}
+buildGrid();
+
+async function sendStatus(key, btn) {
+  if (navigator.vibrate) navigator.vibrate(15);
+  // optimistic highlight
+  grid.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === btn));
+  try {
+    state = await api(`/api/rooms/${roomId}/status`, {
+      method: 'POST', body: JSON.stringify({ userId, status: key }),
+    });
+    render();
+  } catch (e) { toast('Could not send — check your connection'); }
+}
+
+function enterRoom(id, initialState) {
+  roomId = id;
+  localStorage.setItem('is-room', id);
+  history.replaceState(null, '', location.pathname);
+  $('setup').classList.add('hidden');
+  $('main').classList.remove('hidden');
+  if (initialState) { state = initialState; render(); }
+  connectEvents();
+  refreshBell();
+}
+
+function connectEvents() {
+  if (events) events.close();
+  events = new EventSource(`/api/rooms/${roomId}/events?userId=${encodeURIComponent(userId)}`);
+  events.addEventListener('state', (e) => { state = JSON.parse(e.data); render(); });
+  events.onerror = () => { /* EventSource reconnects by itself */ };
+}
+
+function ago(ts) {
+  if (!ts) return '';
+  const mins = Math.floor((Date.now() - ts) / 60000);
+  if (mins < 1) return '🕐 now';
+  if (mins < 60) return `🕐 ${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `🕐 ${hrs}h`;
+  return `🕐 ${Math.floor(hrs / 24)}d`;
+}
+
+function render() {
+  if (!state) return;
+  const me = state.members.find(m => m.id === userId);
+  const partner = state.members.find(m => m.id !== userId);
+  if (me) {
+    if (avatar !== me.avatar) { avatar = me.avatar; buildGrid(); }
+    $('mine').innerHTML = me.avatar === 'me'
+      ? `<img src="${charImg('base')}" alt=""> <img class="status-img" src="${charImg(me.status)}" alt="">`
+      : `${me.avatar} ${me.status ? EMOJI[me.status] : '💭'}`;
+    grid.querySelectorAll('button').forEach(b =>
+      b.classList.toggle('selected', b.dataset.status === me.status));
+  }
+  if (!partner) {
+    $('partnerWho').textContent = '⏳';
+    $('partnerBig').textContent = '🔗';
+    $('partnerBig').style.opacity = 1;
+    $('partnerWhen').textContent = 'Tap 🔗 to invite your person';
+    return;
+  }
+  $('partnerWho').innerHTML = partner.avatar === 'me'
+    ? `<img src="${charImg('base')}" alt="">` : partner.avatar;
+  const big = $('partnerBig');
+  if (partner.avatar === 'me') big.innerHTML = `<img src="${charImg(partner.status)}" alt="">`;
+  else big.textContent = partner.status ? EMOJI[partner.status] : '💭';
+  // fade old statuses so "current" is obvious at a glance
+  const ageHrs = partner.statusAt ? (Date.now() - partner.statusAt) / 3600000 : 0;
+  big.style.opacity = !partner.status ? 0.5 : ageHrs < 1 ? 1 : ageHrs < 3 ? 0.75 : 0.45;
+  $('partnerWhen').textContent = partner.status ? ago(partner.statusAt) : '';
+  if (partner.statusAt && partner.statusAt !== lastPartnerStatusAt) {
+    if (lastPartnerStatusAt !== null) {
+      big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
+      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+    }
+    lastPartnerStatusAt = partner.statusAt;
+  }
+}
+setInterval(render, 60000);
+
+// ----- invite -----
+$('shareBtn').onclick = async () => {
+  const link = `${location.origin}/?room=${roomId}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Instant Status', text: '❤️', url: link }); return; } catch (_) {}
+  }
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied 🔗'); }
+  catch (_) { toast(link); }
+};
+
+// ----- notifications / push -----
+function urlBase64ToUint8Array(base64) {
+  const padding = '='.repeat((4 - base64.length % 4) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+function refreshBell() {
+  const on = 'Notification' in window && Notification.permission === 'granted';
+  $('bellBtn').classList.toggle('off', !on);
+}
+$('bellBtn').onclick = async () => {
+  if (!('Notification' in window)) { toast('Notifications are not supported here'); return; }
+  const perm = await Notification.requestPermission();
+  refreshBell();
+  if (perm !== 'granted') { toast('Notifications are off in your settings'); return; }
+  try {
+    const { key } = await api('/api/push-key');
+    if (!key) { toast('🔔 On — you’ll see updates while the app is open'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
+    });
+    await api(`/api/rooms/${roomId}/push`, {
+      method: 'POST', body: JSON.stringify({ userId, subscription: sub }),
+    });
+    toast('🔔 Notifications on');
+  } catch (e) {
+    toast('Add this app to your Home Screen first, then tap 🔔');
+  }
+};
+
+// ----- boot -----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+(async () => {
+  if (!roomId) return;
+  try {
+    state = await api(`/api/rooms/${roomId}/state?userId=${encodeURIComponent(userId)}`);
+    enterRoom(roomId, state);
+  } catch (_) {
+    localStorage.removeItem('is-room'); roomId = null;
+  }
+})();
+</script>
+</body>
+</html>

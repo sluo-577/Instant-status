@@ -1,0 +1,1 @@
+{"dependencies":{"web-push":"^3.6.7"},"description":"Tap an emoji, your person sees it instantly. No typing, no words.","engines":{"node":">=18"},"name":"instant-status","private":true,"scripts":{"start":"node server.js","test":"node test.js"},"type":"commonjs","version":"0.1.0"}

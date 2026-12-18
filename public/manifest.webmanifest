@@ -1,0 +1,1 @@
+{"background_color":"#fff7ed","description":"Tap an emoji, your person sees it instantly.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"/icon-512.png","type":"image/png"}],"name":"Instant Status","scope":"/","short_name":"Status","start_url":"/","theme_color":"#fff7ed"}
