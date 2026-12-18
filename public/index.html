@@ -155,7 +155,10 @@
   /* returning user: two small options under the spaces —
      create a space (with your emoji) or join one with a code */
   #newSpaceCard.compact { padding: 12px 14px; margin-top: 14px; box-shadow: none;
-    background: transparent; text-align: center; }
+    background: transparent; text-align: center;
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+  #newSpaceCard.compact .joinrow { flex-basis: 100%; }
+  #newSpaceCard.compact #setupError { flex-basis: 100%; }
   #newSpaceCard.compact #newSpaceTitle,
   #newSpaceCard.compact .hint,
   #newSpaceCard.compact .avatars,
