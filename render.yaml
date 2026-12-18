@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: allhours
+    name: instant-status
     runtime: node
     plan: free
     buildCommand: npm install
