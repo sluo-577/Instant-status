@@ -146,13 +146,14 @@
     border: 0; background: #fff; border-radius: 20px; padding: 14px 16px; cursor: pointer;
     box-shadow: 0 6px 18px rgba(0,0,0,.06); font-size: 16px; color: #374151;
   }
-  .spacebtn .faces { font-size: 34px; letter-spacing: 2px; }
+  .spacebtn .faces { font-size: 28px; letter-spacing: 1px; white-space: nowrap; }
   .spacebtn .faces img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
   .spacebtn .meta { color: #6b7280; font-size: 14px; }
   .spacerow { display: flex; gap: 8px; align-items: stretch; }
   .spacerow .spacebtn { flex: 1; }
-  .delbtn { border: 0; background: #fff; border-radius: 20px; padding: 0 16px;
-    font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+  .delbtn { border: 0; background: #fff; border-radius: 20px; padding: 0;
+    width: 52px; flex: none; font-size: 20px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.06); }
   /* returning user: two small, aligned options under the spaces */
   #newSpaceCard.compact { padding: 12px 0; margin-top: 14px; box-shadow: none;
     background: transparent; width: min(340px, 100%);
@@ -164,15 +165,16 @@
   #newSpaceCard.compact .createrow,
   #newSpaceCard.compact .joinrow { display: flex; gap: 10px; align-items: stretch; }
   #newSpaceCard.compact .joinrow { margin-top: 10px; }
-  #newSpaceCard.compact #avatarEmojiBtn { width: 52px; height: 44px; font-size: 24px;
-    border-radius: 14px; }
-  #newSpaceCard.compact #createBtn { flex: 1; height: 44px;
+  #newSpaceCard.compact .createrow > div { flex: 1; display: flex; }
+  #newSpaceCard.compact #avatarEmojiBtn { flex: 1; height: 44px; font-size: 24px;
+    border-radius: 999px; }
+  #newSpaceCard.compact #createBtn { width: 150px; flex: none; height: 44px;
     background: #fff; color: #374151; font-size: 15px; font-weight: 600;
     padding: 0 18px; margin: 0; border: 2px solid #f9a8d4; border-radius: 999px;
     box-shadow: 0 4px 12px rgba(0,0,0,.06); }
   #newSpaceCard.compact #joinCode { flex: 1; height: 44px; padding: 0 14px;
     font-size: 15px; border-radius: 999px; text-align: center; box-sizing: border-box; }
-  #newSpaceCard.compact #joinBtn { width: 110px; height: 44px; padding: 0 18px;
+  #newSpaceCard.compact #joinBtn { width: 150px; flex: none; height: 44px; padding: 0 18px;
     font-size: 15px; font-weight: 600; background: #fff; color: #374151;
     border: 2px solid #e5e7eb; border-radius: 999px; }
   #avatarEmojiInput {
