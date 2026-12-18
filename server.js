@@ -488,6 +488,15 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, roomView(room, userId));
       }
 
+      if (action === 'avatar' && req.method === 'POST') {
+        const { userId, avatar } = await readBody(req);
+        const member = room.members[userId];
+        if (!member) return sendJson(res, 403, { error: 'not a member' });
+        member.avatar = validAvatar(avatar); save();
+        broadcast(room.id, 'state', roomView(room, null));
+        return sendJson(res, 200, roomView(room, userId));
+      }
+
       if (action === 'status' && req.method === 'POST') {
         const { userId, status } = await readBody(req);
         const member = room.members[userId];
