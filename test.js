@@ -118,6 +118,10 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const widgetHeal = await fetch(BASE + '/api/widget?room=heal1234&user=user-aaaa-1111').then(r => r.json());
     check('widget recreates its space after a reset', !!widgetHeal.me && widgetHeal.partner === null);
 
+    const reclaim = await api(`/api/rooms/${roomId}/join`,
+      { userId: 'user-aaaa-newphone', avatar: 'me' });
+    check('same avatar can reclaim their seat', reclaim.status === 200);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
     check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);

@@ -367,7 +367,18 @@ const server = http.createServer(async (req, res) => {
         const { userId, avatar, pack, custom } = await readBody(req, 8 * 1024 * 1024);
         if (!validUserId(userId)) return sendJson(res, 400, { error: 'bad user' });
         if (!room.members[userId]) {
-          if (Object.keys(room.members).length >= 2) return sendJson(res, 403, { error: 'room is full' });
+          if (Object.keys(room.members).length >= 2) {
+            // Same person, different browser storage (Safari vs Home
+            // Screen app): reclaim their seat if the avatar matches.
+            const av = validAvatar(avatar);
+            const oldId = Object.keys(room.members).find(id => room.members[id].avatar === av);
+            if (!oldId) return sendJson(res, 403, { error: 'room is full' });
+            room.members[userId] = room.members[oldId];
+            delete room.members[oldId];
+            save();
+            broadcast(room.id, 'state', roomView(room, null));
+            return sendJson(res, 200, roomView(room, userId));
+          }
           room.members[userId] = { avatar: validAvatar(avatar), status: null, statusAt: null, push: null, pack: validPack(pack), custom: validCustom(custom) };
           save();
           broadcast(room.id, 'state', roomView(room, null));
