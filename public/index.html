@@ -409,7 +409,8 @@ async function syncMine() {
   } catch (_) {}
 }
 
-const inviteRoom = new URLSearchParams(location.search).get('room');
+const inviteRoom = new URLSearchParams(location.search).get('room') ||
+  (location.pathname.match(/^\/join\/([a-z0-9]+)/i) || [])[1] || null;
 if (inviteRoom) {
   // Invited person: join only — no create button, no code to type.
   $('joinCode').value = inviteRoom;
@@ -663,9 +664,9 @@ $('moodGoBtn').onclick = async () => {
 
 // ----- invite -----
 $('shareBtn').onclick = async () => {
-  const link = `${location.origin}/?room=${roomId}`;
+  const link = `${location.origin}/join/${roomId}`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'allHours', text: '❤️', url: link }); return; } catch (_) {}
+    try { await navigator.share({ title: 'allHours', text: 'Join our allHours space 💛 ' + link, url: link }); return; } catch (_) {}
   }
   try { await navigator.clipboard.writeText(link); toast('Invite link copied 🔗'); }
   catch (_) { toast(link); }
