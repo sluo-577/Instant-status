@@ -1,6 +1,6 @@
 'use strict';
-const CACHE = 'allhours-v1';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/characters/base.webp'];
+const CACHE = 'allhours-v2';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest?v=2', '/icon-192.png?v=2', '/icon-512.png?v=2', '/characters/base.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -30,8 +30,8 @@ self.addEventListener('push', (e) => {
   try { data = { ...data, ...e.data.json() }; } catch (_) {}
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: '/icon-192.png?v=2',
+    badge: '/icon-192.png?v=2',
     tag: 'allhours',
     renotify: true,
   }));
