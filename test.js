@@ -122,6 +122,13 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       { userId: 'user-aaaa-newphone', avatar: 'me' });
     check('same avatar can reclaim their seat', reclaim.status === 200);
 
+    const leaveRoom = await api('/api/rooms/leave123/join',
+      { userId: 'user-leave-1111', avatar: '🐱' });
+    const left = await api('/api/rooms/leave123/leave', { userId: 'user-leave-1111' });
+    const gone = await api('/api/rooms/leave123/state?userId=user-leave-1111');
+    check('leave removes the member and empty space',
+      left.status === 200 && gone.status === 404);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-newphone');
     check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);

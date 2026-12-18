@@ -350,7 +350,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|custom-add|sync)$/);
+    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|custom-add|sync|leave)$/);
     if (m) {
       let room = rooms[m[1]];
       const action = m[2];
@@ -389,6 +389,17 @@ const server = http.createServer(async (req, res) => {
           save();
         }
         return sendJson(res, 200, roomView(room, userId));
+      }
+
+      if (action === 'leave' && req.method === 'POST') {
+        const { userId } = await readBody(req);
+        if (room.members[userId]) {
+          delete room.members[userId];
+          if (!Object.keys(room.members).length) delete rooms[room.id];
+          save();
+          broadcast(room.id, 'state', roomView(room, null));
+        }
+        return sendJson(res, 200, { ok: true });
       }
 
       if (action === 'sync' && req.method === 'POST') {

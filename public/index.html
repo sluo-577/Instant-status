@@ -148,6 +148,10 @@
   .spacebtn .faces { font-size: 34px; letter-spacing: 2px; }
   .spacebtn .faces img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
   .spacebtn .meta { color: #6b7280; font-size: 14px; }
+  .spacerow { display: flex; gap: 8px; align-items: stretch; }
+  .spacerow .spacebtn { flex: 1; }
+  .delbtn { border: 0; background: #fff; border-radius: 20px; padding: 0 16px;
+    font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
   #avatarEmojiInput {
     width: 110px; border: 2px solid #e5e7eb; border-radius: 16px; padding: 10px;
     font-size: 34px; text-align: center; background: #fff;
@@ -637,7 +641,28 @@ async function renderSpaces() {
         enterRoom(id, st);
       } catch (_) { toast('That space is gone'); }
     };
-    list.appendChild(b);
+    const row = document.createElement('div');
+    row.className = 'spacerow';
+    const del = document.createElement('button');
+    del.className = 'delbtn';
+    del.textContent = '🗑';
+    del.title = 'Delete this space';
+    del.onclick = async () => {
+      if (!confirm('Delete this space? It will be removed from your list.')) return;
+      try {
+        await api(`/api/rooms/${id}/leave`, {
+          method: 'POST', body: JSON.stringify({ userId }),
+        });
+      } catch (_) { /* already gone on the server is fine */ }
+      mySpaces = mySpaces.filter(x => x !== id);
+      saveSpaces();
+      if (roomId === id) { roomId = null; localStorage.removeItem('is-room'); }
+      renderSpaces();
+      toast('Space deleted');
+    };
+    row.appendChild(b);
+    row.appendChild(del);
+    list.appendChild(row);
     try {
       const st = await api(`/api/rooms/${id}/state?userId=${encodeURIComponent(userId)}`);
       const me = st.members.find(m => m.you);
