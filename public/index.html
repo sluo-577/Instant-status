@@ -114,11 +114,12 @@
     font-size: 16px; background: #f3f4f6; color: #374151; cursor: pointer;
   }
   .primary:disabled { opacity: .55; }
-  #moodModal {
+  #moodModal, #widgetModal {
     position: fixed; inset: 0; background: rgba(31,41,55,.45); z-index: 10;
     display: flex; align-items: center; justify-content: center; padding: 20px;
   }
-  #moodModal .card { max-width: 360px; }
+  #moodModal .card, #widgetModal .card { max-width: 360px; }
+  #widgetModal ol { text-align: left; color: #4b5563; line-height: 1.55; padding-left: 22px; }
   #moodInput {
     width: 100%; border: 2px solid #e5e7eb; border-radius: 14px; padding: 14px;
     font-size: 18px; margin-top: 10px; background: #fff;
@@ -246,6 +247,7 @@
     <button class="iconbtn" id="homeBtn" title="Your spaces">🏠</button>
     <button class="iconbtn" id="shareBtn" title="Invite your person">🔗</button>
     <button class="iconbtn off" id="bellBtn" title="Notifications">🔔</button>
+    <button class="iconbtn" id="widgetBtn" title="Home-screen widget">📱</button>
   </div>
   <div class="duo">
     <div class="person">
@@ -289,6 +291,24 @@
     </div>
     <button class="ghost" id="moodCancelBtn">Cancel</button>
     <p class="error" id="moodError"></p>
+  </div>
+</div>
+
+<div id="widgetModal" class="hidden">
+  <div class="card">
+    <div style="font-size:19px;font-weight:600">Home-screen widget 📱</div>
+    <p class="hint">See your person's emoji on your Home Screen. Your details are already filled in — just copy and paste.</p>
+    <ol>
+      <li>Install the free <b>Scriptable</b> app.</li>
+      <li>Tap <b>Copy display script</b> below.</li>
+      <li>In Scriptable tap ＋, paste, name it <b>allHours</b>, tap Done.</li>
+      <li>Long-press Home Screen → ＋ → Scriptable → <b>small</b> widget → Add.</li>
+      <li>Long-press the widget → Edit Widget → Script: <b>allHours</b>.</li>
+    </ol>
+    <button class="primary" id="copyDisplayBtn">Copy display script</button>
+    <p class="hint">Want to send from the Home Screen too? Copy this one into a second Scriptable script named <b>allHoursSend</b>, and add another small widget for it.</p>
+    <button class="ghost" id="copySendBtn">Copy send script</button>
+    <button class="ghost" id="widgetCancelBtn">Close</button>
   </div>
 </div>
 
@@ -804,6 +824,94 @@ function openEmojiPicker(cb, title, hint) {
 }
 $('emojiSearch').addEventListener('input', renderEmojiGrid);
 $('emojiCancelBtn').onclick = () => $('emojiModal').classList.add('hidden');
+
+// ----- widget setup (Scriptable) -----
+function widgetApiLine() {
+  return 'const API = "' + location.origin + '/api/widget?room=' + roomId +
+    '&user=' + encodeURIComponent(userId) + '";';
+}
+function displayScript() {
+  return [
+    widgetApiLine(),
+    'const APP = "' + location.origin + '/";',
+    'let partner = null;',
+    'try {',
+    '  const req = new Request(API); req.timeoutInterval = 25;',
+    '  partner = (await req.loadJSON()).partner;',
+    '} catch (e) {}',
+    'const w = new ListWidget();',
+    'const g = new LinearGradient();',
+    'g.colors = [new Color("#fff6ec"), new Color("#ffe3ec")]; g.locations = [0, 1];',
+    'w.backgroundGradient = g; w.url = APP; w.setPadding(0, 0, 0, 0);',
+    'w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);',
+    'w.addSpacer();',
+    'const row = w.addStack(); row.addSpacer();',
+    'if (partner && partner.imageUrl) {',
+    '  try {',
+    '    const img = await new Request(partner.imageUrl).loadImage();',
+    '    const im = row.addImage(img); im.imageSize = new Size(110, 110);',
+    '  } catch (e) { const t = row.addText("💛"); t.font = Font.systemFont(88); }',
+    '} else {',
+    '  const t = row.addText(partner && partner.emoji ? partner.emoji : "💛");',
+    '  t.font = Font.systemFont(88); t.centerAlignText();',
+    '}',
+    'row.addSpacer(); w.addSpacer();',
+    'if (config.runsInWidget) Script.setWidget(w); else await w.presentSmall();',
+    'Script.complete();',
+  ].join('\n');
+}
+function sendScript() {
+  return [
+    widgetApiLine(),
+    'const APP = "' + location.origin + '/";',
+    'const STATUSES = ["💼","🍜","😴","🥱","💬","😊","❤️","🤗","😢","🤒","🏠","🌅","🌙","🫠","🥹","😤","🤯","🥳","😎","🫶","☕","🍺","🚿","🛋️","🚶","🛒","💪","🎮","📺","🤔","😂","🥰"];',
+    'if (config.runsInWidget) {',
+    '  const w = new ListWidget();',
+    '  const g = new LinearGradient();',
+    '  g.colors = [new Color("#fff6ec"), new Color("#ffe3ec")]; g.locations = [0, 1];',
+    '  w.backgroundGradient = g;',
+    '  w.url = "scriptable:///run?scriptName=allHoursSend";',
+    '  w.setPadding(0, 0, 0, 0); w.addSpacer();',
+    '  const row = w.addStack(); row.addSpacer();',
+    '  const t = row.addText("💛"); t.font = Font.systemFont(88); t.centerAlignText();',
+    '  row.addSpacer(); w.addSpacer(); Script.setWidget(w);',
+    '} else {',
+    '  const room = (API.match(/room=([a-z0-9]+)/) || [])[1];',
+    '  const user = decodeURIComponent((API.match(/user=([^&"]+)/) || [])[1]);',
+    '  const a = new Alert(); a.title = "allHours 💛";',
+    '  for (const emoji of STATUSES) a.addAction(emoji);',
+    '  a.addCancelAction("Cancel");',
+    '  const i = await a.presentSheet();',
+    '  if (i >= 0) {',
+    '    const emoji = STATUSES[i];',
+    '    let req = new Request(APP + "api/rooms/" + room + "/custom-add");',
+    '    req.method = "POST"; req.headers = { "Content-Type": "application/json" };',
+    '    req.body = JSON.stringify({ userId: user, label: emoji, emoji });',
+    '    req.timeoutInterval = 25;',
+    '    const added = await req.loadJSON();',
+    '    req = new Request(APP + "api/rooms/" + room + "/status");',
+    '    req.method = "POST"; req.headers = { "Content-Type": "application/json" };',
+    '    req.body = JSON.stringify({ userId: user, status: "custom:" + added.item.id });',
+    '    req.timeoutInterval = 25; await req.loadJSON();',
+    '    const done = new Alert(); done.title = emoji + " sent 💛";',
+    '    done.addAction("OK"); await done.presentAlert();',
+    '  }',
+    '}',
+    'Script.complete();',
+  ].join('\n');
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove(); toast(msg);
+  }
+}
+$('widgetBtn').onclick = () => $('widgetModal').classList.remove('hidden');
+$('widgetCancelBtn').onclick = () => $('widgetModal').classList.add('hidden');
+$('copyDisplayBtn').onclick = () => copyText(displayScript(), 'Display script copied — paste it in Scriptable');
+$('copySendBtn').onclick = () => copyText(sendScript(), 'Send script copied — paste it in Scriptable');
 
 renderSpaces();
 // Returning user: open straight inside the last space.
