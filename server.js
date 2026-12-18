@@ -311,6 +311,7 @@ const server = http.createServer(async (req, res) => {
         }
         return {
           avatar: ['me', 'custom'].includes(m.avatar) ? '💛' : m.avatar,
+          avatarImageUrl: m.avatar === 'me' ? origin + '/characters/base.webp' : null,
           emoji, imageUrl, statusAt: m.statusAt,
         };
       };
