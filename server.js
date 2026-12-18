@@ -338,9 +338,16 @@ const server = http.createServer(async (req, res) => {
 
     const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|custom-add|sync)$/);
     if (m) {
-      const room = rooms[m[1]];
-      if (!room) return sendJson(res, 404, { error: 'room not found' });
+      let room = rooms[m[1]];
       const action = m[2];
+      if (!room && action !== 'join') return sendJson(res, 404, { error: 'room not found' });
+      if (!room) {
+        // Free hosting resets stored data on restart/redeploy. Joining a
+        // known invite code recreates the same space, so links and the
+        // widget keep working; statuses start fresh.
+        room = { id: m[1], createdAt: Date.now(), members: {} };
+        rooms[m[1]] = room;
+      }
 
       if (action === 'join' && req.method === 'POST') {
         const { userId, avatar, pack, custom } = await readBody(req, 8 * 1024 * 1024);

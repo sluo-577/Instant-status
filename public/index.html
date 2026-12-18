@@ -649,9 +649,14 @@ async function renderSpaces() {
         `<span class="meta">${partner ? (partnerStatus ? 'They sent ' + partnerStatus + ' · ' : '') +
           (partner.statusAt ? ago(partner.statusAt) : 'tap to open') : 'tap to open and invite 🔗'}</span></span>`;
     } catch (_) {
-      b.innerHTML = '<span class="faces">💭</span><span>Space not found<span class="meta"><br>it may have reset</span></span>';
-      b.onclick = () => {
-        mySpaces = mySpaces.filter(x => x !== id); saveSpaces(); renderSpaces();
+      b.innerHTML = '<span class="faces">💛</span><span>Your space<span class="meta"><br>tap to restore it</span></span>';
+      b.onclick = async () => {
+        try {
+          const st = await api(`/api/rooms/${id}/join`, {
+            method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }),
+          });
+          enterRoom(id, st);
+        } catch (_) { toast('Could not restore — check your connection'); }
       };
     }
   }

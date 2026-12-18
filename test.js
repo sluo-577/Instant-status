@@ -110,6 +110,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const widget = await fetch(BASE + `/api/widget?room=${roomId}&user=user-bbbb-2222`).then(r => r.json());
     check('widget summary shows both people', !!widget.me && !!widget.partner && !!widget.partner.emoji);
 
+    const restored = await api('/api/rooms/restore99/join',
+      { userId: 'user-aaaa-1111', avatar: '🦄' });
+    check('joining a known code recreates the space after a reset',
+      restored.status === 200 && restored.data.id === 'restore99');
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
     check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);
