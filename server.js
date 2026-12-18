@@ -136,10 +136,15 @@ function serveStatic(req, res, urlPath) {
   if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     // SPA fallback for invite links etc.
     const index = path.join(PUBLIC_DIR, 'index.html');
+    const invite = (urlPath.match(/^\/join\/([a-z0-9]+)/i) || [])[1] || '';
     res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
-    return res.end(fs.readFileSync(index));
+    return res.end(fs.readFileSync(index, 'utf8').replace('__INVITE_CODE__', invite));
   }
   const ext = path.extname(file);
+  if (rel === 'index.html') {
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(file, 'utf8').replace('__INVITE_CODE__', ''));
+  }
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': ['.html','.js','.webmanifest'].includes(ext) ? 'no-store' : 'public, max-age=86400',

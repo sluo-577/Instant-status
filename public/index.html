@@ -234,7 +234,7 @@
     </div>
     <div class="avatars" id="avatars"></div>
     <div class="joinrow">
-      <input id="joinCode" placeholder="invite code" autocomplete="off" autocapitalize="none">
+      <input id="joinCode" value="__INVITE_CODE__" placeholder="invite code" autocomplete="off" autocapitalize="none">
       <button id="joinBtn">Join</button>
     </div>
     <p class="error" id="setupError"></p>
@@ -407,7 +407,8 @@ async function syncMine() {
   } catch (_) {}
 }
 
-const inviteRoom = new URLSearchParams(location.search).get('room') ||
+const inviteRoom = (/^[a-z0-9]+$/i.test($('joinCode').value) ? $('joinCode').value : null) ||
+  new URLSearchParams(location.search).get('room') ||
   (location.pathname.match(/^\/join\/([a-z0-9]+)/i) || [])[1] || null;
 if (inviteRoom) {
   // Invited person: join only — no create button, no code to type.
