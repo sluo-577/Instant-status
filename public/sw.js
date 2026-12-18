@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'allhours-v3';
+const CACHE = 'allhours-v4';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest?v=2', '/icon-192.png?v=2', '/icon-512.png?v=2'];
 
 self.addEventListener('install', (e) => {

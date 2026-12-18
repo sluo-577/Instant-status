@@ -433,7 +433,7 @@ $('createBtn').onclick = async () => {
 };
 $('joinBtn').onclick = async () => {
   const code = $('joinCode').value.trim().toLowerCase();
-  if (!code) return;
+  if (!code) { $('setupError').textContent = 'Type the invite code first'; return; }
   try {
     const room = await api(`/api/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ userId, avatar: avatarFor(code) }) });
     enterRoom(room.id, room);
@@ -748,7 +748,7 @@ $('bellBtn').onclick = async () => {
 };
 
 // ----- boot -----
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
 // ----- full emoji picker -----
 let emojiPickCallback = null;
 let emojiCat = 0;

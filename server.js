@@ -136,13 +136,13 @@ function serveStatic(req, res, urlPath) {
   if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     // SPA fallback for invite links etc.
     const index = path.join(PUBLIC_DIR, 'index.html');
-    res.writeHead(200, { 'Content-Type': MIME['.html'] });
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(index));
   }
   const ext = path.extname(file);
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+    'Cache-Control': ['.html','.js','.webmanifest'].includes(ext) ? 'no-store' : 'public, max-age=86400',
   });
   res.end(fs.readFileSync(file));
 }
