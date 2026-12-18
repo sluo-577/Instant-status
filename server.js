@@ -371,9 +371,13 @@ const server = http.createServer(async (req, res) => {
             // Same person, different browser storage (Safari vs Home
             // Screen app): reclaim their seat if the avatar matches.
             const av = validAvatar(avatar);
-            const oldId = Object.keys(room.members).find(id => room.members[id].avatar === av);
+            let oldId = Object.keys(room.members).find(id => room.members[id].avatar === av);
+            // A widget placeholder (💛, never sent anything) is not a
+            // real person: a real join takes that seat over.
+            if (!oldId) oldId = Object.keys(room.members).find(id =>
+              room.members[id].avatar === '💛' && !room.members[id].status);
             if (!oldId) return sendJson(res, 403, { error: 'room is full' });
-            room.members[userId] = room.members[oldId];
+            room.members[userId] = { ...room.members[oldId], avatar: av };
             delete room.members[oldId];
             save();
             broadcast(room.id, 'state', roomView(room, null));
