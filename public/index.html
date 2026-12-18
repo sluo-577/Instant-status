@@ -190,6 +190,7 @@
   <div class="card hidden" id="spacesCard">
     <div>Your spaces 💛</div>
     <div class="spaces" id="spacesList"></div>
+    <button class="primary" id="widgetBtnHome">📱 Home-screen widget</button>
   </div>
   <div class="card">
     <div id="newSpaceTitle">Create a new space</div>
@@ -752,6 +753,11 @@ function widgetScript() {
   ].join('\n');
 }
 $('widgetBtn').onclick = () => $('widgetModal').classList.remove('hidden');
+$('widgetBtnHome').onclick = () => {
+  if (!roomId && mySpaces.length) roomId = mySpaces[mySpaces.length - 1];
+  if (!roomId) { toast('Open or create a space first'); return; }
+  $('widgetModal').classList.remove('hidden');
+};
 $('widgetCancelBtn').onclick = () => $('widgetModal').classList.add('hidden');
 $('copyWidgetBtn').onclick = async () => {
   try {
