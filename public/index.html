@@ -139,6 +139,19 @@
     max-height: 46vh; overflow-y: auto; }
   #gifResults img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; cursor: pointer; }
   .powered { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 8px; }
+  .spaces { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
+  .spacebtn {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    border: 0; background: #fff; border-radius: 20px; padding: 14px 16px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.06); font-size: 16px; color: #374151;
+  }
+  .spacebtn .faces { font-size: 34px; letter-spacing: 2px; }
+  .spacebtn .faces img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+  .spacebtn .meta { color: #6b7280; font-size: 14px; }
+  #avatarEmojiInput {
+    width: 110px; border: 2px solid #e5e7eb; border-radius: 16px; padding: 10px;
+    font-size: 34px; text-align: center; background: #fff;
+  }
   #emojiInput {
     width: 100%; border: 2px solid #e5e7eb; border-radius: 14px; padding: 12px;
     font-size: 20px; margin-top: 10px; background: #fff; text-align: center;
@@ -151,7 +164,13 @@
 <section id="setup">
   <h1>💛 allHours</h1>
   <p class="sub">Tap an emoji. Your person sees it instantly.<br>No typing, no words.</p>
+  <div class="card hidden" id="spacesCard">
+    <div>Your spaces 💛</div>
+    <div class="spaces" id="spacesList"></div>
+  </div>
   <div class="card">
+    <div id="newSpaceTitle">Create a new space</div>
+    <p class="hint">First choose how you look in this space:</p>
     <div>Make your own character ✨</div>
     <p class="hint">Upload up to 10 photos of you. We’ll turn them into your own
       Memoji-style character with a full set of faces. Photos are used only to
@@ -164,10 +183,12 @@
       <div id="packImgs"></div>
       <button class="ghost" id="redoPackBtn">↻ Make it again</button>
     </div>
-    <div class="or">— or pick one —</div>
-    <div>Pick your character</div>
+    <div class="or">— or use any emoji, free —</div>
+    <div>Your emoji avatar</div>
+    <p class="hint">Tap the box and pick any emoji from your keyboard.</p>
+    <div style="text-align:center"><input id="avatarEmojiInput" maxlength="16" autocomplete="off" placeholder="😊"></div>
     <div class="avatars" id="avatars"></div>
-    <button class="primary" id="createBtn">Create our space</button>
+    <button class="primary" id="createBtn">Create new space</button>
     <div class="joinrow">
       <input id="joinCode" placeholder="invite code" autocomplete="off" autocapitalize="none">
       <button id="joinBtn">Join</button>
@@ -179,6 +200,7 @@
 <!-- main -->
 <section id="main" class="hidden">
   <div class="topbar">
+    <button class="iconbtn" id="homeBtn" title="Your spaces">🏠</button>
     <button class="iconbtn" id="shareBtn" title="Invite your person">🔗</button>
     <button class="iconbtn off" id="bellBtn" title="Notifications">🔔</button>
   </div>
@@ -240,7 +262,7 @@ const STATUSES = [
 // 'me' = personal Memoji-style character pack (public/characters/)
 // Note: the built-in character is one person's own face, so it is not
 // offered in the picker. Each person makes their own, or picks an animal.
-const AVATARS = ['🐱','🐶','🐰','🐻','🦊','🐼','🐸','🦉'];
+const AVATAR_SUGGESTIONS = ['😊','🐱','🐶','🦊','🐼','🌸','⭐','🍓'];
 const charImg = (status) => `/characters/${status || 'base'}.webp`;
 const EMOJI = Object.fromEntries(STATUSES);
 
@@ -249,14 +271,19 @@ if (!userId) {
   userId = (crypto.randomUUID ? crypto.randomUUID() : 'u' + Date.now() + Math.random().toString(36).slice(2));
   localStorage.setItem('is-user', userId);
 }
-let avatar = localStorage.getItem('is-avatar') || AVATARS[0];
+let avatar = localStorage.getItem('is-avatar') || '😊';
 let myPack = null, myCustom = [];
 try { myPack = JSON.parse(localStorage.getItem('ah-pack') || 'null'); } catch (_) {}
 try { myCustom = JSON.parse(localStorage.getItem('ah-custom') || '[]'); } catch (_) {}
-if (avatar === 'custom' && !myPack) avatar = AVATARS[0];
+if (avatar === 'custom' && !myPack) avatar = '😊';
 // 'me' only survives for someone already in a space with it selected;
 // it is never offered to a new person.
 let roomId = localStorage.getItem('is-room') || null;
+let mySpaces = [];
+try { mySpaces = JSON.parse(localStorage.getItem('ah-spaces') || '[]'); } catch (_) {}
+if (roomId && !mySpaces.includes(roomId)) mySpaces.push(roomId);
+function saveSpaces() { localStorage.setItem('ah-spaces', JSON.stringify(mySpaces)); }
+saveSpaces();
 let state = null;
 let events = null;
 let lastPartnerStatusAt = null;
@@ -277,7 +304,9 @@ async function api(path, opts = {}) {
 const avatarsEl = $('avatars');
 function renderAvatars() {
   avatarsEl.innerHTML = '';
-  const list = myPack ? ['custom', ...AVATARS] : AVATARS;
+  const input = $('avatarEmojiInput');
+  if (avatar !== 'custom' && avatar !== 'me') input.value = avatar;
+  const list = myPack ? ['custom', ...AVATAR_SUGGESTIONS] : AVATAR_SUGGESTIONS;
   list.forEach(a => {
     const b = document.createElement('button');
     if (a === 'custom') { b.classList.add('has-img'); b.innerHTML = `<img src="${myPack.base}" alt="my character">`; }
@@ -285,12 +314,19 @@ function renderAvatars() {
     if (a === avatar) b.classList.add('selected');
     b.onclick = () => {
       avatar = a; localStorage.setItem('is-avatar', a);
+      if (a !== 'custom') $('avatarEmojiInput').value = a;
       avatarsEl.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === b));
     };
     avatarsEl.appendChild(b);
   });
 }
 renderAvatars();
+$('avatarEmojiInput').addEventListener('input', (e) => {
+  const v = e.target.value.trim();
+  if (!v) return;
+  avatar = v; localStorage.setItem('is-avatar', v);
+  avatarsEl.querySelectorAll('button').forEach(x => x.classList.remove('selected'));
+});
 
 // ----- make your own character from photos -----
 let photoData = [];
@@ -374,6 +410,8 @@ const inviteRoom = new URLSearchParams(location.search).get('room');
 if (inviteRoom) {
   // Invited person: join only — no create button, no code to type.
   $('joinCode').value = inviteRoom;
+  $('spacesCard').classList.add('hidden');
+  $('newSpaceTitle').textContent = 'Join their space';
   $('createBtn').classList.add('hidden');
   $('joinCode').classList.add('hidden');
   const jb = $('joinBtn');
@@ -450,6 +488,7 @@ async function sendStatus(key, btn) {
 function enterRoom(id, initialState) {
   roomId = id;
   localStorage.setItem('is-room', id);
+  if (!mySpaces.includes(id)) { mySpaces.push(id); saveSpaces(); }
   history.replaceState(null, '', location.pathname);
   $('setup').classList.add('hidden');
   $('main').classList.remove('hidden');
@@ -643,6 +682,52 @@ $('shareBtn').onclick = async () => {
   catch (_) { toast(link); }
 };
 
+// ----- homepage: your spaces -----
+function memberFace(m) {
+  const img = memberBaseImg(m);
+  return img ? `<img src="${img}" alt="">` : (m.avatar === 'custom' || m.avatar === 'me' ? '💛' : m.avatar);
+}
+async function renderSpaces() {
+  const card = $('spacesCard'), list = $('spacesList');
+  if (inviteRoom || !mySpaces.length) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  list.innerHTML = '';
+  for (const id of mySpaces) {
+    const b = document.createElement('button');
+    b.className = 'spacebtn';
+    b.innerHTML = '<span class="faces">💭</span><span>Opening…</span>';
+    b.onclick = async () => {
+      try {
+        const st = await api(`/api/rooms/${id}/state?userId=${encodeURIComponent(userId)}`);
+        enterRoom(id, st);
+      } catch (_) { toast('That space is gone'); }
+    };
+    list.appendChild(b);
+    try {
+      const st = await api(`/api/rooms/${id}/state?userId=${encodeURIComponent(userId)}`);
+      const me = st.members.find(m => m.you);
+      const partner = st.members.find(m => !m.you);
+      const partnerStatus = partner && partner.status
+        ? (EMOJI[partner.status] || memberCustomEmoji(partner) || '💛') : '';
+      b.innerHTML = `<span class="faces">${partner ? memberFace(partner) : '⏳'}💛${memberFace(me)}</span>` +
+        `<span>${partner ? 'Your space' : 'Waiting for your person'}<br>` +
+        `<span class="meta">${partner ? (partnerStatus ? 'They sent ' + partnerStatus + ' · ' : '') +
+          (partner.statusAt ? ago(partner.statusAt) : 'tap to open') : 'tap to open and invite 🔗'}</span></span>`;
+    } catch (_) {
+      b.innerHTML = '<span class="faces">💭</span><span>Space not found<span class="meta"><br>it may have reset</span></span>';
+      b.onclick = () => {
+        mySpaces = mySpaces.filter(x => x !== id); saveSpaces(); renderSpaces();
+      };
+    }
+  }
+}
+$('homeBtn').onclick = () => {
+  if (events) events.close();
+  $('main').classList.add('hidden');
+  $('setup').classList.remove('hidden');
+  renderSpaces();
+};
+
 // ----- notifications / push -----
 function urlBase64ToUint8Array(base64) {
   const padding = '='.repeat((4 - base64.length % 4) % 4);
@@ -676,16 +761,7 @@ $('bellBtn').onclick = async () => {
 
 // ----- boot -----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-(async () => {
-  if (!roomId) return;
-  if (inviteRoom && inviteRoom !== roomId) return; // invited to a different space: show join screen
-  try {
-    state = await api(`/api/rooms/${roomId}/state?userId=${encodeURIComponent(userId)}`);
-    enterRoom(roomId, state);
-  } catch (_) {
-    localStorage.removeItem('is-room'); roomId = null;
-  }
-})();
+renderSpaces();
 </script>
 </body>
 </html>

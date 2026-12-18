@@ -92,7 +92,14 @@ function newRoomId() {
   return id;
 }
 function validUserId(v) { return typeof v === 'string' && /^[a-zA-Z0-9-]{8,64}$/.test(v); }
-function validAvatar(v) { return AVATARS.includes(v) ? v : AVATARS[0]; }
+function validAvatar(v) {
+  // 'custom' = generated character pack, 'me' = legacy built-in pack,
+  // anything else short is the person's own emoji from their keyboard.
+  if (v === 'custom' || v === 'me') return v;
+  if (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 16 &&
+      !/[<>&"']/.test(v)) return v.trim();
+  return '😊';
+}
 
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
