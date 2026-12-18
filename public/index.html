@@ -125,7 +125,7 @@
     font-size: 18px; margin-top: 10px; background: #fff;
   }
   .grid button.plus { font-size: 34px; color: #e11d48; border: 3px dashed #fda4af; }
-  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0 4px; }
   .tabs button {
     border: 2px solid #e5e7eb; background: #fff; border-radius: 14px; padding: 11px 4px;
     font-size: 15px; font-weight: 600; cursor: pointer; color: #374151;
@@ -269,16 +269,10 @@
   <div class="card">
     <div style="font-size:19px;font-weight:600">Add a status ＋</div>
     <div class="tabs">
-      <button id="tabAi" class="selected">✨ AI face</button>
-      <button id="tabEmoji">😊 Emoji</button>
+      <button id="tabEmoji" class="selected">😊 Emoji</button>
       <button id="tabGif">🎞 GIF</button>
     </div>
-    <div id="paneAi">
-      <p class="hint">Type the mood, and we’ll draw your character feeling it.</p>
-      <input id="moodInput" placeholder="e.g. tired" maxlength="40" autocomplete="off">
-      <button class="primary" id="moodGoBtn">Generate ✨</button>
-    </div>
-    <div id="paneEmoji" class="hidden">
+    <div id="paneEmoji">
       <p class="hint">Choose from all emoji. Free, no AI.</p>
       <button class="primary" id="emojiGoBtn">Choose emoji 😊</button>
     </div>
@@ -332,11 +326,6 @@ const STATUSES = [
   ['happy','😊'], ['love','❤️'], ['hug','🫂'], ['sad','😢'],
   ['sick','🤒'], ['home','🏠'], ['morning','☀️'], ['night','🌙'],
 ];
-// 'me' = personal Memoji-style character pack (public/characters/)
-// Note: the built-in character is one person's own face, so it is not
-// offered in the picker. Each person makes their own, or picks an animal.
-const AVATAR_SUGGESTIONS = ['😊','🐱','🐶','🦊','🐼','🌸','⭐','🍓'];
-const charImg = (status) => `/characters/${status || 'base'}.webp`;
 const EMOJI = Object.fromEntries(STATUSES);
 
 let userId = localStorage.getItem('is-user');
@@ -345,12 +334,11 @@ if (!userId) {
   localStorage.setItem('is-user', userId);
 }
 let avatar = localStorage.getItem('is-avatar') || '😊';
-let myPack = null, myCustom = [];
-try { myPack = JSON.parse(localStorage.getItem('ah-pack') || 'null'); } catch (_) {}
+let myCustom = [];
 try { myCustom = JSON.parse(localStorage.getItem('ah-custom') || '[]'); } catch (_) {}
-if (avatar === 'custom' && !myPack) avatar = '😊';
-// 'me' only survives for someone already in a space with it selected;
-// it is never offered to a new person.
+// Emoji only: character pack removed.
+localStorage.removeItem('ah-pack');
+if (avatar === 'custom' || avatar === 'me') avatar = '😊';
 let roomId = localStorage.getItem('is-room') || null;
 let mySpaces = [];
 try { mySpaces = JSON.parse(localStorage.getItem('ah-spaces') || '[]'); } catch (_) {}
@@ -388,16 +376,15 @@ async function api(path, opts = {}) {
 const avatarsEl = $('avatars');
 function renderAvatars() {
   avatarsEl.innerHTML = '';
-  if (avatar !== 'custom' && avatar !== 'me') $('avatarEmojiBtn').textContent = avatar;
-  const list = myPack ? ['custom', ...AVATAR_SUGGESTIONS] : AVATAR_SUGGESTIONS;
+  $('avatarEmojiBtn').textContent = avatar;
+  const list = AVATAR_SUGGESTIONS;
   list.forEach(a => {
     const b = document.createElement('button');
-    if (a === 'custom') { b.classList.add('has-img'); b.innerHTML = `<img src="${myPack.base}" alt="my character">`; }
-    else b.textContent = a;
+    b.textContent = a;
     if (a === avatar) b.classList.add('selected');
     b.onclick = () => {
       avatar = a; localStorage.setItem('is-avatar', a);
-      if (a !== 'custom') $('avatarEmojiBtn').textContent = a;
+      $('avatarEmojiBtn').textContent = a;
       avatarsEl.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === b));
     };
     avatarsEl.appendChild(b);
@@ -414,7 +401,7 @@ async function syncMine() {
   if (!roomId) return;
   try {
     state = await api(`/api/rooms/${roomId}/sync`, {
-      method: 'POST', body: JSON.stringify({ userId, pack: myPack, custom: myCustom }),
+      method: 'POST', body: JSON.stringify({ userId, custom: myCustom }),
     });
     render();
   } catch (_) {}
@@ -458,11 +445,7 @@ $('joinBtn').onclick = async () => {
 
 // ----- main screen -----
 const grid = $('grid');
-function myStatusImg(key) {
-  if (avatar === 'custom' && myPack && myPack[key]) return myPack[key];
-  if (avatar === 'me') return charImg(key);
-  return null;
-}
+function myStatusImg(key) { return null; }
 function buildGrid() {
   grid.innerHTML = '';
   STATUSES.forEach(([key, emoji]) => {
@@ -484,7 +467,7 @@ function buildGrid() {
   });
   const plus = document.createElement('button');
   plus.className = 'plus'; plus.textContent = '＋'; plus.title = 'New face';
-  plus.onclick = () => { $('moodError').textContent = ''; $('moodModal').classList.remove('hidden'); $('moodInput').focus(); };
+  plus.onclick = () => { $('moodError').textContent = ''; $('moodModal').classList.remove('hidden');  };
   grid.appendChild(plus);
 }
 buildGrid();
@@ -509,7 +492,7 @@ function enterRoom(id, initialState) {
   $('setup').classList.add('hidden');
   $('main').classList.remove('hidden');
   if (initialState) { state = initialState; render(); }
-  if (myPack || myCustom.length) syncMine();
+  if (myCustom.length) syncMine();
   connectEvents();
   refreshBell();
 }
@@ -540,7 +523,7 @@ function render() {
     rememberAvatar(roomId, me.avatar);
     const myImg = memberStatusImg(me);
     const myBase = memberBaseImg(me);
-    $('myWho').innerHTML = myBase ? `<img src="${myBase}" alt="">` : me.avatar;
+    $('myWho').textContent = ['me','custom'].includes(me.avatar) ? '💛' : me.avatar;
     const myBig = $('myBig');
     if (myImg) myBig.innerHTML = `<img src="${myImg}" alt="">`;
     else myBig.textContent = me.status ? (EMOJI[me.status] || memberCustomEmoji(me) || '💛') : '💭';
@@ -558,7 +541,7 @@ function render() {
     return;
   }
   const pBase = memberBaseImg(partner);
-  $('partnerWho').innerHTML = pBase ? `<img src="${pBase}" alt="">` : partner.avatar;
+  $('partnerWho').textContent = ['me','custom'].includes(partner.avatar) ? '💛' : partner.avatar;
   const big = $('partnerBig');
   const pImg = memberStatusImg(partner);
   if (pImg) big.innerHTML = `<img src="${pImg}" alt="">`;
@@ -577,11 +560,7 @@ function render() {
 }
 setInterval(render, 60000);
 
-function memberBaseImg(m) {
-  if (m.pack && m.pack.base) return m.pack.base;
-  if (m.avatar === 'me') return charImg('base');
-  return null;
-}
+function memberBaseImg(m) { return null; }
 function memberCustomEmoji(m) {
   if (!m.status || !m.status.startsWith('custom:')) return null;
   const c = (m.custom || []).find(x => x.id === m.status.slice(7));
@@ -592,19 +571,16 @@ function memberStatusImg(m) {
     const c = (m.custom || []).find(x => x.id === m.status.slice(7));
     if (c) return c.image || c.imageUrl || null;
   }
-  if (m.pack) return m.pack[m.status] || m.pack.base;
-  if (m.avatar === 'me') return charImg(m.status);
   return null;
 }
 
 // ----- add a status: AI face / emoji / GIF -----
 function showPane(name) {
-  for (const [tab, pane] of [['tabAi','paneAi'], ['tabEmoji','paneEmoji'], ['tabGif','paneGif']]) {
+  for (const [tab, pane] of [['tabEmoji','paneEmoji'], ['tabGif','paneGif']]) {
     $(tab).classList.toggle('selected', tab === name);
     $(pane).classList.toggle('hidden', tab !== name);
   }
 }
-$('tabAi').onclick = () => showPane('tabAi');
 $('tabEmoji').onclick = () => showPane('tabEmoji');
 $('tabGif').onclick = () => showPane('tabGif');
 async function addCustom(payload) {
@@ -651,29 +627,6 @@ async function gifSearch() {
 $('gifSearchBtn').onclick = gifSearch;
 $('gifSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') gifSearch(); });
 $('moodCancelBtn').onclick = () => $('moodModal').classList.add('hidden');
-$('moodGoBtn').onclick = async () => {
-  const mood = $('moodInput').value.trim();
-  if (mood.length < 2) { $('moodError').textContent = 'Type a mood first, e.g. tired'; return; }
-  const btn = $('moodGoBtn');
-  btn.disabled = true; btn.textContent = 'Drawing… ✨';
-  try {
-    const { item } = await api(`/api/rooms/${roomId}/custom`, {
-      method: 'POST', body: JSON.stringify({ userId, mood }),
-    });
-    myCustom = [...myCustom, item].slice(-30);
-    localStorage.setItem('ah-custom', JSON.stringify(myCustom));
-    $('moodModal').classList.add('hidden');
-    $('moodInput').value = '';
-    buildGrid();
-    toast(`New face: ${item.label} 💛`);
-    sendStatus('custom:' + item.id, grid.querySelector(`[data-status="custom:${item.id}"]`));
-  } catch (e) {
-    $('moodError').textContent = e.message === 'generation not set up'
-      ? 'Face creation is not switched on yet' : 'Could not draw it — please try again';
-  } finally {
-    btn.disabled = false; btn.textContent = 'Generate ✨';
-  }
-};
 
 // ----- invite -----
 $('shareBtn').onclick = async () => {
@@ -688,7 +641,7 @@ $('shareBtn').onclick = async () => {
 // ----- homepage: your spaces -----
 function memberFace(m) {
   const img = memberBaseImg(m);
-  return img ? `<img src="${img}" alt="">` : (m.avatar === 'custom' || m.avatar === 'me' ? '💛' : m.avatar);
+  return img ? `<img src="${img}" alt="">` : (['custom','me'].includes(m.avatar) ? '💛' : m.avatar);
 }
 async function renderSpaces() {
   $('newSpaceCard').classList.toggle('compact', !inviteRoom && mySpaces.length > 0);

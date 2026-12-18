@@ -31,11 +31,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const home = await fetch(BASE + '/');
     check('home page loads', home.status === 200 && (await home.text()).includes('allHours'));
 
-    const charImg = await fetch(BASE + '/characters/hug.webp');
+    const charImg = await fetch(BASE + '/icon-192.png');
     const emojiData = await fetch(BASE + '/emoji-data.js');
     check('full emoji list loads', emojiData.status === 200 &&
       (await emojiData.text()).includes('ALL_EMOJI'));
-    check('character pack image loads', charImg.status === 200);
+    check('app icon loads', charImg.status === 200);
 
     const a = await api('/api/rooms', { userId: 'user-aaaa-1111', avatar: 'me' });
     check('person A creates a room', a.status === 201 && !!a.data.id);
