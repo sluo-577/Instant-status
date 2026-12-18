@@ -137,8 +137,23 @@ function serveStatic(req, res, urlPath) {
     // SPA fallback for invite links etc.
     const index = path.join(PUBLIC_DIR, 'index.html');
     const invite = (urlPath.match(/^\/join\/([a-z0-9]+)/i) || [])[1] || '';
+    let html = fs.readFileSync(index, 'utf8').replace('__INVITE_CODE__', invite);
+    if (invite) {
+      // Join-only screen rendered by the server, so it is right even
+      // before any script runs on the invited person's phone.
+      html = html
+        .replace('Tap an emoji. Your person sees it instantly.<br>No typing, no words.',
+                 'Your person invited you 💛<br>Choose your emoji, then join.')
+        .replace('<div id="newSpaceTitle">Create a new space</div>',
+                 '<div id="newSpaceTitle">Join their space</div>')
+        .replace('<button class="primary" id="createBtn">',
+                 '<button class="primary hidden" id="createBtn">')
+        .replace('<input id="joinCode"', '<input class="hidden" id="joinCode"')
+        .replace('<button id="joinBtn">Join</button>',
+                 '<button id="joinBtn" style="width:100%;padding:16px;font-size:18px">Join our space 💛</button>');
+    }
     res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
-    return res.end(fs.readFileSync(index, 'utf8').replace('__INVITE_CODE__', invite));
+    return res.end(html);
   }
   const ext = path.extname(file);
   if (rel === 'index.html') {
