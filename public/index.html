@@ -727,7 +727,52 @@ async function renderSpaces() {
     } catch (_) {
       b.innerHTML = '<span class="faces">💭</span><span>Space not found<span class="meta"><br>it may have reset</span></span>';
       b.onclick = () => {
-        mySpaces = mySpaces.filter(x => x !== id); saveSpaces(); // ----- full emoji picker -----
+        mySpaces = mySpaces.filter(x => x !== id); saveSpaces(); renderSpaces();
+      };
+    }
+  }
+}
+$('homeBtn').onclick = () => {
+  if (events) events.close();
+  $('main').classList.add('hidden');
+  $('setup').classList.remove('hidden');
+  renderSpaces();
+};
+
+// ----- notifications / push -----
+function urlBase64ToUint8Array(base64) {
+  const padding = '='.repeat((4 - base64.length % 4) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+function refreshBell() {
+  const on = 'Notification' in window && Notification.permission === 'granted';
+  $('bellBtn').classList.toggle('off', !on);
+}
+$('bellBtn').onclick = async () => {
+  if (!('Notification' in window)) { toast('Notifications are not supported here'); return; }
+  const perm = await Notification.requestPermission();
+  refreshBell();
+  if (perm !== 'granted') { toast('Notifications are off in your settings'); return; }
+  try {
+    const { key } = await api('/api/push-key');
+    if (!key) { toast('🔔 On — you’ll see updates while the app is open'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
+    });
+    await api(`/api/rooms/${roomId}/push`, {
+      method: 'POST', body: JSON.stringify({ userId, subscription: sub }),
+    });
+    toast('🔔 Notifications on');
+  } catch (e) {
+    toast('Add this app to your Home Screen first, then tap 🔔');
+  }
+};
+
+// ----- boot -----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// ----- full emoji picker -----
 let emojiPickCallback = null;
 let emojiCat = 0;
 function renderEmojiGrid() {
@@ -773,51 +818,6 @@ function openEmojiPicker(cb) {
 $('emojiSearch').addEventListener('input', renderEmojiGrid);
 $('emojiCancelBtn').onclick = () => $('emojiModal').classList.add('hidden');
 
-renderSpaces();
-      };
-    }
-  }
-}
-$('homeBtn').onclick = () => {
-  if (events) events.close();
-  $('main').classList.add('hidden');
-  $('setup').classList.remove('hidden');
-  renderSpaces();
-};
-
-// ----- notifications / push -----
-function urlBase64ToUint8Array(base64) {
-  const padding = '='.repeat((4 - base64.length % 4) % 4);
-  const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
-}
-function refreshBell() {
-  const on = 'Notification' in window && Notification.permission === 'granted';
-  $('bellBtn').classList.toggle('off', !on);
-}
-$('bellBtn').onclick = async () => {
-  if (!('Notification' in window)) { toast('Notifications are not supported here'); return; }
-  const perm = await Notification.requestPermission();
-  refreshBell();
-  if (perm !== 'granted') { toast('Notifications are off in your settings'); return; }
-  try {
-    const { key } = await api('/api/push-key');
-    if (!key) { toast('🔔 On — you’ll see updates while the app is open'); return; }
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
-    });
-    await api(`/api/rooms/${roomId}/push`, {
-      method: 'POST', body: JSON.stringify({ userId, subscription: sub }),
-    });
-    toast('🔔 Notifications on');
-  } catch (e) {
-    toast('Add this app to your Home Screen first, then tap 🔔');
-  }
-};
-
-// ----- boot -----
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 renderSpaces();
 </script>
 </body>
