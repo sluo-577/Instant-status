@@ -183,7 +183,9 @@ const STATUSES = [
   ['sick','🤒'], ['home','🏠'], ['morning','☀️'], ['night','🌙'],
 ];
 // 'me' = personal Memoji-style character pack (public/characters/)
-const AVATARS = ['me','🐱','🐶','🐰','🐻','🦊','🐼','🐸','🦉'];
+// Note: the built-in character is one person's own face, so it is not
+// offered in the picker. Each person makes their own, or picks an animal.
+const AVATARS = ['🐱','🐶','🐰','🐻','🦊','🐼','🐸','🦉'];
 const charImg = (status) => `/characters/${status || 'base'}.webp`;
 const EMOJI = Object.fromEntries(STATUSES);
 
@@ -196,7 +198,9 @@ let avatar = localStorage.getItem('is-avatar') || AVATARS[0];
 let myPack = null, myCustom = [];
 try { myPack = JSON.parse(localStorage.getItem('ah-pack') || 'null'); } catch (_) {}
 try { myCustom = JSON.parse(localStorage.getItem('ah-custom') || '[]'); } catch (_) {}
-if (avatar === 'custom' && !myPack) avatar = 'me';
+if (avatar === 'custom' && !myPack) avatar = AVATARS[0];
+// 'me' only survives for someone already in a space with it selected;
+// it is never offered to a new person.
 let roomId = localStorage.getItem('is-room') || null;
 let state = null;
 let events = null;
@@ -222,7 +226,6 @@ function renderAvatars() {
   list.forEach(a => {
     const b = document.createElement('button');
     if (a === 'custom') { b.classList.add('has-img'); b.innerHTML = `<img src="${myPack.base}" alt="my character">`; }
-    else if (a === 'me') { b.classList.add('has-img'); b.innerHTML = `<img src="${charImg('base')}" alt="character">`; }
     else b.textContent = a;
     if (a === avatar) b.classList.add('selected');
     b.onclick = () => {

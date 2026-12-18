@@ -304,6 +304,9 @@ const server = http.createServer(async (req, res) => {
         const label = typeof mood === 'string' ? mood.trim().slice(0, 40) : '';
         if (label.length < 2) return sendJson(res, 400, { error: 'type a mood first' });
         if (!genAllowed(`custom:${userId}`, 20)) return sendJson(res, 429, { error: 'daily generation limit reached' });
+        if (!member.pack && member.avatar !== 'me') {
+          return sendJson(res, 400, { error: 'create your own character first' });
+        }
         const reference = (member.pack && member.pack.base) ||
           'data:image/webp;base64,' + ASSETS['characters/base.webp'];
         try {
