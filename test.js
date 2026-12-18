@@ -123,7 +123,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     check('same avatar can reclaim their seat', reclaim.status === 200);
 
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
-    const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
+    const partner = state.data.members.find(m => m.id === 'user-aaaa-newphone');
     check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);
   } catch (e) {
     console.error(e); failures++;
