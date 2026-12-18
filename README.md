@@ -85,3 +85,23 @@ Screen (iOS 16.4+).
 - Native iPhone app with a Home Screen widget + Apple Watch complication
   (tap without opening anything)
 - More statuses, custom statuses, groups of friends
+
+## Character creation (optional, needs an API key)
+
+On first open, each person can upload up to 10 photos to generate their own
+Memoji-style character pack, and in the app the ＋ button generates a new
+face from a typed mood (e.g. "tired"). Generation uses fal.ai's Nano Banana
+edit model. To switch it on:
+
+1. Create an account at fal.ai and add a small amount of credit
+   (roughly $0.04 per generated image; a full pack is 2 images).
+2. Create an API key in the fal.ai dashboard.
+3. In Render: your service → Environment → add `FAL_KEY` with that key.
+   Never put the key in chat, GitHub, or the app code.
+
+Photos are sent to fal.ai only to create the character and are not stored
+by this server. Generated faces are kept on the person's phone and synced
+to their space. Daily limits: 3 packs per connection, 20 new faces per
+person, 100 generations total (set `GEN_DAILY_CAP` to change the last one).
+Without `FAL_KEY`, the app still works with emoji/built-in character and
+shows "not switched on yet" for generation.

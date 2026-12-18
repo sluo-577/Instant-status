@@ -92,6 +92,29 @@
     font-size: 16px; opacity: 0; pointer-events: none; transition: all .25s; max-width: 90vw; text-align: center;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .hint { color: #6b7280; font-size: 14px; margin: 6px 0 12px; line-height: 1.45; }
+  .uploadbtn {
+    display: block; text-align: center; border: 2px dashed #fda4af; color: #e11d48;
+    border-radius: 16px; padding: 14px; font-size: 17px; font-weight: 600; cursor: pointer; background: #fff;
+  }
+  #photoPreviews, #packImgs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  #photoPreviews img, #packImgs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+  .or { text-align: center; color: #9ca3af; margin: 16px 0 4px; font-size: 14px; }
+  .ghost {
+    width: 100%; border: 0; border-radius: 14px; padding: 12px; margin-top: 8px;
+    font-size: 16px; background: #f3f4f6; color: #374151; cursor: pointer;
+  }
+  .primary:disabled { opacity: .55; }
+  #moodModal {
+    position: fixed; inset: 0; background: rgba(31,41,55,.45); z-index: 10;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #moodModal .card { max-width: 360px; }
+  #moodInput {
+    width: 100%; border: 2px solid #e5e7eb; border-radius: 14px; padding: 14px;
+    font-size: 18px; margin-top: 10px; background: #fff;
+  }
+  .grid button.plus { font-size: 34px; color: #e11d48; border: 3px dashed #fda4af; }
 </style>
 </head>
 <body>
@@ -101,6 +124,19 @@
   <h1>💛 allHours</h1>
   <p class="sub">Tap an emoji. Your person sees it instantly.<br>No typing, no words.</p>
   <div class="card">
+    <div>Make your own character ✨</div>
+    <p class="hint">Upload up to 10 photos of you. We’ll turn them into your own
+      Memoji-style character with a full set of faces. Photos are used only to
+      create your character and are not stored.</p>
+    <label class="uploadbtn" for="photoInput">📷 Upload photos</label>
+    <input id="photoInput" type="file" accept="image/*" multiple class="hidden">
+    <div id="photoPreviews"></div>
+    <button class="primary hidden" id="genPackBtn">Create my character ✨</button>
+    <div id="packPreview" class="hidden">
+      <div id="packImgs"></div>
+      <button class="ghost" id="redoPackBtn">↻ Make it again</button>
+    </div>
+    <div class="or">— or pick one —</div>
     <div>Pick your character</div>
     <div class="avatars" id="avatars"></div>
     <button class="primary" id="createBtn">Create our space</button>
@@ -127,6 +163,17 @@
   <div class="grid" id="grid"></div>
 </section>
 
+<div id="moodModal" class="hidden">
+  <div class="card">
+    <div style="font-size:19px;font-weight:600">New face ✨</div>
+    <p class="hint">Type the mood, and we’ll draw your character feeling it.</p>
+    <input id="moodInput" placeholder="e.g. tired" maxlength="40" autocomplete="off">
+    <button class="primary" id="moodGoBtn">Generate ✨</button>
+    <button class="ghost" id="moodCancelBtn">Cancel</button>
+    <p class="error" id="moodError"></p>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -146,6 +193,10 @@ if (!userId) {
   localStorage.setItem('is-user', userId);
 }
 let avatar = localStorage.getItem('is-avatar') || AVATARS[0];
+let myPack = null, myCustom = [];
+try { myPack = JSON.parse(localStorage.getItem('ah-pack') || 'null'); } catch (_) {}
+try { myCustom = JSON.parse(localStorage.getItem('ah-custom') || '[]'); } catch (_) {}
+if (avatar === 'custom' && !myPack) avatar = 'me';
 let roomId = localStorage.getItem('is-room') || null;
 let state = null;
 let events = null;
@@ -165,24 +216,118 @@ async function api(path, opts = {}) {
 
 // ----- setup screen -----
 const avatarsEl = $('avatars');
-AVATARS.forEach(a => {
-  const b = document.createElement('button');
-  if (a === 'me') { b.classList.add('has-img'); b.innerHTML = `<img src="${charImg('base')}" alt="my character">`; }
-  else b.textContent = a;
-  if (a === avatar) b.classList.add('selected');
-  b.onclick = () => {
-    avatar = a; localStorage.setItem('is-avatar', a);
-    avatarsEl.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === b));
-  };
-  avatarsEl.appendChild(b);
-});
+function renderAvatars() {
+  avatarsEl.innerHTML = '';
+  const list = myPack ? ['custom', ...AVATARS] : AVATARS;
+  list.forEach(a => {
+    const b = document.createElement('button');
+    if (a === 'custom') { b.classList.add('has-img'); b.innerHTML = `<img src="${myPack.base}" alt="my character">`; }
+    else if (a === 'me') { b.classList.add('has-img'); b.innerHTML = `<img src="${charImg('base')}" alt="character">`; }
+    else b.textContent = a;
+    if (a === avatar) b.classList.add('selected');
+    b.onclick = () => {
+      avatar = a; localStorage.setItem('is-avatar', a);
+      avatarsEl.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === b));
+    };
+    avatarsEl.appendChild(b);
+  });
+}
+renderAvatars();
+
+// ----- make your own character from photos -----
+let photoData = [];
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = src;
+  });
+}
+async function fileToResizedDataUrl(file, max = 1024) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  const img = bmp || await loadImage(URL.createObjectURL(file));
+  const scale = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+$('photoInput').onchange = async (e) => {
+  const files = [...e.target.files].slice(0, 10 - photoData.length);
+  for (const f of files) {
+    try { photoData.push(await fileToResizedDataUrl(f)); } catch (_) {}
+  }
+  e.target.value = '';
+  $('photoPreviews').innerHTML = photoData.map(d => `<img src="${d}" alt="">`).join('');
+  $('genPackBtn').classList.toggle('hidden', !photoData.length);
+  $('genPackBtn').textContent = `Create my character from ${photoData.length} photo${photoData.length > 1 ? 's' : ''} ✨`;
+};
+async function cropSheet(sheet, keys, cols, rows, pack) {
+  const img = await loadImage(sheet);
+  keys.forEach((key, i) => {
+    const w = img.width / cols, h = img.height / rows;
+    const c = document.createElement('canvas'); c.width = 320; c.height = 320;
+    c.getContext('2d').drawImage(img, (i % cols) * w + 4, Math.floor(i / cols) * h + 4, w - 8, h - 8, 0, 0, 320, 320);
+    pack[key] = c.toDataURL('image/jpeg', 0.82);
+  });
+}
+async function generatePack() {
+  const btn = $('genPackBtn');
+  btn.disabled = true; btn.textContent = 'Drawing your character… ✨ (about a minute)';
+  try {
+    const { sheets } = await api('/api/generate-pack', {
+      method: 'POST', body: JSON.stringify({ photos: photoData }),
+    });
+    const pack = {};
+    await cropSheet(sheets[0], ['base', 'busy', 'hungry', 'love'], 2, 2, pack);
+    await cropSheet(sheets[1], ['sleepy', 'free', 'happy', 'sad', 'sick', 'home', 'hug', 'morning', 'night'], 3, 3, pack);
+    myPack = pack;
+    localStorage.setItem('ah-pack', JSON.stringify(pack));
+    avatar = 'custom'; localStorage.setItem('is-avatar', avatar);
+    renderAvatars(); showPackPreview(); buildGrid();
+    if (roomId) syncMine();
+    toast('That’s you! 💛');
+  } catch (e) {
+    $('setupError').textContent = e.message === 'generation not set up'
+      ? 'Character creation is not switched on yet' : 'Could not create it — please try again';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create my character ✨';
+  }
+}
+function showPackPreview() {
+  if (!myPack) return;
+  $('packPreview').classList.remove('hidden');
+  $('packImgs').innerHTML = ['base', ...STATUSES.map(s => s[0])]
+    .filter(k => myPack[k]).map(k => `<img src="${myPack[k]}" alt="${k}" title="${k}">`).join('');
+}
+$('genPackBtn').onclick = generatePack;
+$('redoPackBtn').onclick = generatePack;
+showPackPreview();
+async function syncMine() {
+  if (!roomId) return;
+  try {
+    state = await api(`/api/rooms/${roomId}/sync`, {
+      method: 'POST', body: JSON.stringify({ userId, pack: myPack, custom: myCustom }),
+    });
+    render();
+  } catch (_) {}
+}
 
 const inviteRoom = new URLSearchParams(location.search).get('room');
-if (inviteRoom) $('joinCode').value = inviteRoom;
+if (inviteRoom) {
+  // Invited person: join only — no create button, no code to type.
+  $('joinCode').value = inviteRoom;
+  $('createBtn').classList.add('hidden');
+  $('joinCode').classList.add('hidden');
+  const jb = $('joinBtn');
+  jb.textContent = 'Join our space 💛';
+  jb.style.width = '100%'; jb.style.padding = '16px'; jb.style.fontSize = '18px';
+  document.querySelector('.sub').innerHTML =
+    'Your person invited you 💛<br>Make or pick your character, then join.';
+}
 
 $('createBtn').onclick = async () => {
   try {
-    const room = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ userId, avatar }) });
+    const room = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }) });
     enterRoom(room.id, room);
     toast('Now tap 🔗 to invite your person');
   } catch (e) { $('setupError').textContent = e.message; }
@@ -191,7 +336,7 @@ $('joinBtn').onclick = async () => {
   const code = $('joinCode').value.trim().toLowerCase();
   if (!code) return;
   try {
-    const room = await api(`/api/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ userId, avatar }) });
+    const room = await api(`/api/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ userId, avatar, pack: myPack, custom: myCustom }) });
     enterRoom(room.id, room);
   } catch (e) {
     $('setupError').textContent = e.message === 'room is full'
@@ -201,16 +346,34 @@ $('joinBtn').onclick = async () => {
 
 // ----- main screen -----
 const grid = $('grid');
+function myStatusImg(key) {
+  if (avatar === 'custom' && myPack && myPack[key]) return myPack[key];
+  if (avatar === 'me') return charImg(key);
+  return null;
+}
 function buildGrid() {
   grid.innerHTML = '';
   STATUSES.forEach(([key, emoji]) => {
     const b = document.createElement('button');
-    if (avatar === 'me') { b.classList.add('has-img'); b.innerHTML = `<img src="${charImg(key)}" alt="${key}">`; }
+    const img = myStatusImg(key);
+    if (img) { b.classList.add('has-img'); b.innerHTML = `<img src="${img}" alt="${key}">`; }
     else b.textContent = emoji;
     b.dataset.status = key; b.title = key;
     b.onclick = () => sendStatus(key, b);
     grid.appendChild(b);
   });
+  myCustom.forEach(c => {
+    const b = document.createElement('button');
+    b.classList.add('has-img');
+    b.innerHTML = `<img src="${c.image}" alt="${c.label}">`;
+    b.dataset.status = 'custom:' + c.id; b.title = c.label;
+    b.onclick = () => sendStatus('custom:' + c.id, b);
+    grid.appendChild(b);
+  });
+  const plus = document.createElement('button');
+  plus.className = 'plus'; plus.textContent = '＋'; plus.title = 'New face';
+  plus.onclick = () => { $('moodError').textContent = ''; $('moodModal').classList.remove('hidden'); $('moodInput').focus(); };
+  grid.appendChild(plus);
 }
 buildGrid();
 
@@ -233,6 +396,7 @@ function enterRoom(id, initialState) {
   $('setup').classList.add('hidden');
   $('main').classList.remove('hidden');
   if (initialState) { state = initialState; render(); }
+  if (myPack || myCustom.length) syncMine();
   connectEvents();
   refreshBell();
 }
@@ -260,9 +424,11 @@ function render() {
   const partner = state.members.find(m => m.id !== userId);
   if (me) {
     if (avatar !== me.avatar) { avatar = me.avatar; buildGrid(); }
-    $('mine').innerHTML = me.avatar === 'me'
-      ? `<img src="${charImg('base')}" alt=""> <img class="status-img" src="${charImg(me.status)}" alt="">`
-      : `${me.avatar} ${me.status ? EMOJI[me.status] : '💭'}`;
+    const myImg = memberStatusImg(me);
+    const myBase = memberBaseImg(me);
+    $('mine').innerHTML = myImg
+      ? `<img src="${myBase}" alt=""> <img class="status-img" src="${myImg}" alt="">`
+      : `${me.avatar} ${me.status ? (EMOJI[me.status] || '💛') : '💭'}`;
     grid.querySelectorAll('button').forEach(b =>
       b.classList.toggle('selected', b.dataset.status === me.status));
   }
@@ -273,11 +439,12 @@ function render() {
     $('partnerWhen').textContent = 'Tap 🔗 to invite your person';
     return;
   }
-  $('partnerWho').innerHTML = partner.avatar === 'me'
-    ? `<img src="${charImg('base')}" alt="">` : partner.avatar;
+  const pBase = memberBaseImg(partner);
+  $('partnerWho').innerHTML = pBase ? `<img src="${pBase}" alt="">` : partner.avatar;
   const big = $('partnerBig');
-  if (partner.avatar === 'me') big.innerHTML = `<img src="${charImg(partner.status)}" alt="">`;
-  else big.textContent = partner.status ? EMOJI[partner.status] : '💭';
+  const pImg = memberStatusImg(partner);
+  if (pImg) big.innerHTML = `<img src="${pImg}" alt="">`;
+  else big.textContent = partner.status ? (EMOJI[partner.status] || '💛') : '💭';
   // fade old statuses so "current" is obvious at a glance
   const ageHrs = partner.statusAt ? (Date.now() - partner.statusAt) / 3600000 : 0;
   big.style.opacity = !partner.status ? 0.5 : ageHrs < 1 ? 1 : ageHrs < 3 ? 0.75 : 0.45;
@@ -291,6 +458,47 @@ function render() {
   }
 }
 setInterval(render, 60000);
+
+function memberBaseImg(m) {
+  if (m.pack && m.pack.base) return m.pack.base;
+  if (m.avatar === 'me') return charImg('base');
+  return null;
+}
+function memberStatusImg(m) {
+  if (m.status && m.status.startsWith('custom:')) {
+    const c = (m.custom || []).find(x => x.id === m.status.slice(7));
+    if (c) return c.image;
+  }
+  if (m.pack) return m.pack[m.status] || m.pack.base;
+  if (m.avatar === 'me') return charImg(m.status);
+  return null;
+}
+
+// ----- new face from a typed mood -----
+$('moodCancelBtn').onclick = () => $('moodModal').classList.add('hidden');
+$('moodGoBtn').onclick = async () => {
+  const mood = $('moodInput').value.trim();
+  if (mood.length < 2) { $('moodError').textContent = 'Type a mood first, e.g. tired'; return; }
+  const btn = $('moodGoBtn');
+  btn.disabled = true; btn.textContent = 'Drawing… ✨';
+  try {
+    const { item } = await api(`/api/rooms/${roomId}/custom`, {
+      method: 'POST', body: JSON.stringify({ userId, mood }),
+    });
+    myCustom = [...myCustom, item].slice(-30);
+    localStorage.setItem('ah-custom', JSON.stringify(myCustom));
+    $('moodModal').classList.add('hidden');
+    $('moodInput').value = '';
+    buildGrid();
+    toast(`New face: ${item.label} 💛`);
+    sendStatus('custom:' + item.id, grid.querySelector(`[data-status="custom:${item.id}"]`));
+  } catch (e) {
+    $('moodError').textContent = e.message === 'generation not set up'
+      ? 'Face creation is not switched on yet' : 'Could not draw it — please try again';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Generate ✨';
+  }
+};
 
 // ----- invite -----
 $('shareBtn').onclick = async () => {
@@ -337,6 +545,7 @@ $('bellBtn').onclick = async () => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 (async () => {
   if (!roomId) return;
+  if (inviteRoom && inviteRoom !== roomId) return; // invited to a different space: show join screen
   try {
     state = await api(`/api/rooms/${roomId}/state?userId=${encodeURIComponent(userId)}`);
     enterRoom(roomId, state);

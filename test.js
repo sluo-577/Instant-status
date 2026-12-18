@@ -9,7 +9,7 @@ const BASE = `http://localhost:${PORT}`;
 const dataFile = path.join(os.tmpdir(), `instant-status-test-${Date.now()}.json`);
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile },
+  env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, MOCK_GENERATION: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -69,9 +69,24 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const stranger = await api(`/api/rooms/${roomId}/state?userId=user-zzzz-9999`);
     check('non-member cannot read state', stranger.status === 403);
 
+    const tinyPhoto = 'data:image/jpeg;base64,' + Buffer.from('fakejpeg').toString('base64');
+    const pack = await api('/api/generate-pack', { photos: [tinyPhoto, tinyPhoto] });
+    check('character pack generated from photos', pack.status === 200 && pack.data.sheets.length === 2);
+
+    const tooMany = await api('/api/generate-pack', { photos: Array(11).fill(tinyPhoto) });
+    check('more than 10 photos rejected', tooMany.status === 400);
+
+    const custom = await api(`/api/rooms/${roomId}/custom`, { userId: 'user-aaaa-1111', mood: 'tired' });
+    check('custom mood face generated', custom.status === 201 && custom.data.item.label === 'tired');
+
+    await sleep(500);
+    const sentCustom = await api(`/api/rooms/${roomId}/status`,
+      { userId: 'user-aaaa-1111', status: 'custom:' + custom.data.item.id });
+    check('custom face can be sent as status', sentCustom.status === 200);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
-    check('state shows partner status + time', partner.status === 'hungry' && !!partner.statusAt);
+    check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 1 && !!partner.statusAt);
   } catch (e) {
     console.error(e); failures++;
   } finally {

@@ -25,7 +25,7 @@ const STATUS_EMOJI = {
   hug: '🫂', sad: '😢', sick: '🤒', home: '🏠', morning: '☀️', night: '🌙',
 };
 // 'me' = the personal Memoji-style character pack in public/characters/
-const AVATARS = ['me', '🐱', '🐶', '🐰', '🐻', '🦊', '🐼', '🐸', '🦉'];
+const AVATARS = ['custom', 'me', '🐱', '🐶', '🐰', '🐻', '🦊', '🐼', '🐸', '🦉'];
 
 // ---------- state ----------
 let rooms = {}; // roomId -> { id, createdAt, members: { userId: {avatar, status, statusAt, push} } }
@@ -80,6 +80,7 @@ function broadcast(roomId, event, data) {
 function roomView(room, userId) {
   const members = Object.entries(room.members).map(([id, m]) => ({
     id, avatar: m.avatar, status: m.status, statusAt: m.statusAt, you: id === userId,
+    pack: m.pack || null, custom: m.custom || [],
   }));
   return { id: room.id, members, full: members.length >= 2 };
 }
@@ -98,10 +99,10 @@ function sendJson(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(body);
 }
-function readBody(req) {
+function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > 64 * 1024) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
       try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
       catch (_) { reject(new Error('bad json')); }
@@ -139,6 +140,68 @@ function serveStatic(req, res, urlPath) {
   res.end(fs.readFileSync(file));
 }
 
+
+// ---------- character generation (fal.ai, optional) ----------
+// Set FAL_KEY in the hosting environment to enable. Photos are sent to
+// fal.ai only to generate the character and are not stored by this server.
+const PACK_KEYS = ['base', ...STATUSES];
+function isDataImage(v, max = 400 * 1024) {
+  return typeof v === 'string' && v.length < max && /^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(v);
+}
+function validPack(pack) {
+  if (!pack || typeof pack !== 'object') return null;
+  const out = {};
+  for (const k of PACK_KEYS) if (isDataImage(pack[k])) out[k] = pack[k];
+  return out.base ? out : null;
+}
+function validCustom(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 30).filter(c => c && /^[a-z0-9-]{4,40}$/.test(c.id || '') &&
+    typeof c.label === 'string' && c.label.length <= 40 && isDataImage(c.image))
+    .map(c => ({ id: c.id, label: c.label, image: c.image }));
+}
+const genCounts = new Map();
+function genAllowed(key, perDay) {
+  const day = new Date().toISOString().slice(0, 10);
+  const k = `${day}:${key}`;
+  const n = genCounts.get(k) || 0;
+  const globalN = genCounts.get(`${day}:__global`) || 0;
+  if (n >= perDay || globalN >= Number(process.env.GEN_DAILY_CAP || 100)) return false;
+  genCounts.set(k, n + 1); genCounts.set(`${day}:__global`, globalN + 1);
+  return true;
+}
+const STYLE = 'authentic Apple Memoji sticker style: large smooth oval head dominating the frame, ' +
+  'simplified matte 3D rendering, small natural almond eyes, light blush, plain soft cream background, ' +
+  'generous margin, only a little of a cosy knitted sweater and small Memoji hands visible at the bottom. ' +
+  'Keep the exact same face, hairstyle and hair colour in every panel. No text, no words, no labels, no other people.';
+async function generateImage(prompt, imageUrls) {
+  if (process.env.MOCK_GENERATION === '1') {
+    return 'data:image/webp;base64,' + ASSETS['characters/base.webp'];
+  }
+  const key = process.env.FAL_KEY;
+  if (!key) { const e = new Error('generation not set up'); e.code = 'NO_KEY'; throw e; }
+  const headers = { Authorization: `Key ${key}`, 'Content-Type': 'application/json' };
+  const submit = await fetch('https://queue.fal.run/fal-ai/nano-banana/edit', {
+    method: 'POST', headers,
+    body: JSON.stringify({ prompt, image_urls: imageUrls, num_images: 1, aspect_ratio: '1:1', output_format: 'jpeg', sync_mode: true }),
+  });
+  if (!submit.ok) throw new Error(`generation failed (${submit.status})`);
+  const job = await submit.json();
+  const deadline = Date.now() + 180000;
+  while (Date.now() < deadline) {
+    const st = await (await fetch(job.status_url, { headers })).json();
+    if (st.status === 'COMPLETED') break;
+    if (st.status !== 'IN_QUEUE' && st.status !== 'IN_PROGRESS') throw new Error('generation failed');
+    await new Promise(r => setTimeout(r, 2500));
+  }
+  const out = await (await fetch(job.response_url, { headers })).json();
+  const img = out.images && out.images[0];
+  if (!img || !img.url) throw new Error('generation returned no image');
+  if (img.url.startsWith('data:')) return img.url;
+  const buf = Buffer.from(await (await fetch(img.url)).arrayBuffer());
+  return `data:${img.content_type || 'image/jpeg'};base64,` + buf.toString('base64');
+}
+
 // ---------- rate limit (simple, per user) ----------
 const lastTap = new Map();
 
@@ -154,37 +217,107 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { key: webpush ? process.env.VAPID_PUBLIC_KEY : null });
     }
 
+    if (p === '/api/generate-pack' && req.method === 'POST') {
+      const { photos } = await readBody(req, 10 * 1024 * 1024);
+      if (!Array.isArray(photos) || photos.length < 1 || photos.length > 10 ||
+          !photos.every(ph => isDataImage(ph, 2 * 1024 * 1024))) {
+        return sendJson(res, 400, { error: 'send 1 to 10 photos' });
+      }
+      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
+      if (!genAllowed(`pack:${ip}`, 3)) return sendJson(res, 429, { error: 'daily generation limit reached' });
+      try {
+        const sheet1 = await generateImage(
+          'Create a 2x2 character expression sheet of the person in the photos, ' + STYLE +
+          ' Four panels in this exact order, left to right, top to bottom: ' +
+          '1 base: gentle closed-lip smile looking at viewer; ' +
+          '2 busy but thinking of you: focused expression with a small laptop, one tiny heart floating beside; ' +
+          '3 hungry: holding a bowl of noodles with chopsticks, eager expression; ' +
+          '4 miss you: arms open for a hug, small hearts around.', photos);
+        const sheet2 = await generateImage(
+          'Create a 3x3 character expression sheet using the exact same character as in the first image, ' + STYLE +
+          ' Nine panels in this exact order, left to right, top to bottom: ' +
+          '1 sleepy: heavy eyelids, small yawn, head resting on one hand, tiny crescent moon; ' +
+          '2 free to chat: bright open smile, waving one hand, small speech bubble with three dots; ' +
+          '3 happy: joyful closed-eye smile, both hands up in delight; ' +
+          '4 sad: downturned mouth, watery eyes, one small tear; ' +
+          '5 sick: tired droopy eyes, thermometer in mouth, small tissue in hand; ' +
+          '6 home: relaxed cozy smile holding a tiny house-shaped cushion; ' +
+          '7 need a hug: pleading puppy eyes, arms reaching toward viewer, no hearts; ' +
+          '8 good morning: fresh bright smile holding a small cup of coffee, tiny sun; ' +
+          '9 good night: eyes closed peacefully, head tilted, tiny stars and crescent moon.', [sheet1]);
+        return sendJson(res, 200, { sheets: [sheet1, sheet2] });
+      } catch (e) {
+        return sendJson(res, e.code === 'NO_KEY' ? 503 : 502, { error: e.message });
+      }
+    }
+
     if (p === '/api/rooms' && req.method === 'POST') {
-      const { userId, avatar } = await readBody(req);
+      const { userId, avatar, pack, custom } = await readBody(req, 8 * 1024 * 1024);
       if (!validUserId(userId)) return sendJson(res, 400, { error: 'bad user' });
       let id = newRoomId();
       while (rooms[id]) id = newRoomId();
       rooms[id] = {
         id, createdAt: Date.now(),
-        members: { [userId]: { avatar: validAvatar(avatar), status: null, statusAt: null, push: null } },
+        members: { [userId]: { avatar: validAvatar(avatar), status: null, statusAt: null, push: null, pack: validPack(pack), custom: validCustom(custom) } },
       };
       save();
       return sendJson(res, 201, roomView(rooms[id], userId));
     }
 
-    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push)$/);
+    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|sync)$/);
     if (m) {
       const room = rooms[m[1]];
       if (!room) return sendJson(res, 404, { error: 'room not found' });
       const action = m[2];
 
       if (action === 'join' && req.method === 'POST') {
-        const { userId, avatar } = await readBody(req);
+        const { userId, avatar, pack, custom } = await readBody(req, 8 * 1024 * 1024);
         if (!validUserId(userId)) return sendJson(res, 400, { error: 'bad user' });
         if (!room.members[userId]) {
           if (Object.keys(room.members).length >= 2) return sendJson(res, 403, { error: 'room is full' });
-          room.members[userId] = { avatar: validAvatar(avatar), status: null, statusAt: null, push: null };
+          room.members[userId] = { avatar: validAvatar(avatar), status: null, statusAt: null, push: null, pack: validPack(pack), custom: validCustom(custom) };
           save();
           broadcast(room.id, 'state', roomView(room, null));
-        } else if (avatar) {
-          room.members[userId].avatar = validAvatar(avatar); save();
+        } else {
+          if (avatar) room.members[userId].avatar = validAvatar(avatar);
+          const vp = validPack(pack); if (vp) room.members[userId].pack = vp;
+          const vc = validCustom(custom); if (vc.length) room.members[userId].custom = vc;
+          save();
         }
         return sendJson(res, 200, roomView(room, userId));
+      }
+
+      if (action === 'sync' && req.method === 'POST') {
+        const { userId, pack, custom } = await readBody(req, 8 * 1024 * 1024);
+        const member = room.members[userId];
+        if (!member) return sendJson(res, 403, { error: 'not a member' });
+        const vp = validPack(pack); if (vp) { member.pack = vp; member.avatar = 'custom'; }
+        const vc = validCustom(custom); if (vc.length) member.custom = vc;
+        save(); broadcast(room.id, 'state', roomView(room, null));
+        return sendJson(res, 200, roomView(room, userId));
+      }
+
+      if (action === 'custom' && req.method === 'POST') {
+        const { userId, mood } = await readBody(req);
+        const member = room.members[userId];
+        if (!member) return sendJson(res, 403, { error: 'not a member' });
+        const label = typeof mood === 'string' ? mood.trim().slice(0, 40) : '';
+        if (label.length < 2) return sendJson(res, 400, { error: 'type a mood first' });
+        if (!genAllowed(`custom:${userId}`, 20)) return sendJson(res, 429, { error: 'daily generation limit reached' });
+        const reference = (member.pack && member.pack.base) ||
+          'data:image/webp;base64,' + ASSETS['characters/base.webp'];
+        try {
+          const image = await generateImage(
+            'Create one character sticker of the exact same character as in the first image, ' + STYLE +
+            ` The character is feeling: ${label}. Show it clearly through facial expression, body language and one small prop if it helps.`,
+            [reference]);
+          const item = { id: 'c-' + crypto.randomBytes(4).toString('hex'), label, image };
+          member.custom = [...(member.custom || []), item].slice(-30);
+          save(); broadcast(room.id, 'state', roomView(room, null));
+          return sendJson(res, 201, { item });
+        } catch (e) {
+          return sendJson(res, e.code === 'NO_KEY' ? 503 : 502, { error: e.message });
+        }
       }
 
       if (action === 'state' && req.method === 'GET') {
@@ -197,7 +330,9 @@ const server = http.createServer(async (req, res) => {
         const { userId, status } = await readBody(req);
         const member = room.members[userId];
         if (!member) return sendJson(res, 403, { error: 'not a member' });
-        if (!STATUSES.includes(status)) return sendJson(res, 400, { error: 'bad status' });
+        const isCustom = typeof status === 'string' && status.startsWith('custom:') &&
+          (member.custom || []).some(c => c.id === status.slice(7));
+        if (!STATUSES.includes(status) && !isCustom) return sendJson(res, 400, { error: 'bad status' });
         const now = Date.now();
         if (now - (lastTap.get(userId) || 0) < 400) return sendJson(res, 429, { error: 'too fast' });
         lastTap.set(userId, now);
@@ -206,7 +341,7 @@ const server = http.createServer(async (req, res) => {
         // notify the other person
         for (const [id, other] of Object.entries(room.members)) {
           if (id !== userId) {
-            sendPush(other, { title: STATUS_EMOJI[status], body: member.avatar === 'me' ? '💛' : member.avatar, roomId: room.id });
+            sendPush(other, { title: STATUS_EMOJI[status] || '💛', body: ['me', 'custom'].includes(member.avatar) ? '💛' : member.avatar, roomId: room.id });
           }
         }
         return sendJson(res, 200, roomView(room, userId));
