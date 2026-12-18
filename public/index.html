@@ -190,7 +190,6 @@
   <div class="card hidden" id="spacesCard">
     <div>Your spaces 💛</div>
     <div class="spaces" id="spacesList"></div>
-    <button class="primary" id="widgetBtnHome">📱 Home-screen widget</button>
   </div>
   <div class="card">
     <div id="newSpaceTitle">Create a new space</div>
@@ -214,7 +213,6 @@
     <button class="iconbtn" id="homeBtn" title="Your spaces">🏠</button>
     <button class="iconbtn" id="shareBtn" title="Invite your person">🔗</button>
     <button class="iconbtn off" id="bellBtn" title="Notifications">🔔</button>
-    <button class="iconbtn" id="widgetBtn" title="Home-screen widget">📱</button>
   </div>
   <div class="duo">
     <div class="person">
@@ -258,24 +256,6 @@
     </div>
     <button class="ghost" id="moodCancelBtn">Cancel</button>
     <p class="error" id="moodError"></p>
-  </div>
-</div>
-
-<div id="widgetModal" class="hidden">
-  <div class="card">
-    <div style="font-size:19px;font-weight:600">Home-screen widget 📱</div>
-    <p class="hint" style="text-align:left">
-      1. Install the free <b>Scriptable</b> app from the App Store.<br>
-      2. Tap <b>Copy widget script</b> below.<br>
-      3. Open Scriptable → <b>＋</b> → paste → name it <b>allHours</b> → tap <b>▶</b> to preview it → Done.<br>
-      4. Long-press your Home Screen → <b>＋</b> → Scriptable → medium widget → Add.<br>
-      5. Long-press the widget → Edit Widget → Script: <b>allHours</b>.<br><br>
-      The widget shows both statuses side by side and refreshes every few
-      minutes. Tapping it opens allHours. Keep the script private — it
-      contains your space key.
-    </p>
-    <button class="primary" id="copyWidgetBtn">Copy widget script</button>
-    <button class="ghost" id="widgetCancelBtn">Close</button>
   </div>
 </div>
 
@@ -681,90 +661,6 @@ $('homeBtn').onclick = () => {
   $('main').classList.add('hidden');
   $('setup').classList.remove('hidden');
   renderSpaces();
-};
-
-// ----- home-screen widget (Scriptable) -----
-function widgetScript() {
-  const api = location.origin + '/api/widget?room=' + roomId + '&user=' + encodeURIComponent(userId);
-  return [
-    '// allHours widget — paste into the Scriptable app',
-    'const API = ' + JSON.stringify(api) + ';',
-    'const APP = ' + JSON.stringify(location.origin) + ';',
-    'let data = null;',
-    'let loadError = "";',
-    'try { const req = new Request(API); req.timeoutInterval = 20; data = await req.loadJSON(); } catch (e) { loadError = String(e); }',
-    'const w = new ListWidget();',
-    'const grad = new LinearGradient();',
-    'grad.colors = [new Color("#fff7ed"), new Color("#ffe4e6")];',
-    'grad.locations = [0, 1];',
-    'w.backgroundGradient = grad;',
-    'w.url = APP;',
-    'w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);',
-    'function ago(ts) {',
-    '  if (!ts) return "";',
-    '  const m = Math.floor((Date.now() - ts) / 60000);',
-    '  if (m < 1) return "just now";',
-    '  if (m < 60) return m + "m ago";',
-    '  const h = Math.floor(m / 60);',
-    '  return h < 24 ? h + "h ago" : Math.floor(h / 24) + "d ago";',
-    '}',
-    'async function person(stack, p, fallback) {',
-    '  const col = stack.addStack();',
-    '  col.layoutVertically();',
-    '  col.centerAlignContent();',
-    '  const who = col.addText(p ? p.avatar : fallback);',
-    '  who.font = Font.systemFont(20); who.centerAlignText();',
-    '  if (p && p.imageUrl) {',
-    '    try {',
-    '      const img = await new Request(p.imageUrl).loadImage();',
-    '      const view = col.addImage(img);',
-    '      view.imageSize = new Size(64, 64);',
-    '      view.cornerRadius = 14;',
-    '    } catch (e) {',
-    '      const t = col.addText(p.emoji || "💭"); t.font = Font.systemFont(52); t.centerAlignText();',
-    '    }',
-    '  } else {',
-    '    const t = col.addText(p && p.emoji ? p.emoji : "💭");',
-    '    t.font = Font.systemFont(52); t.centerAlignText();',
-    '  }',
-    '  const when = col.addText(p ? ago(p.statusAt) : "waiting…");',
-    '  when.font = Font.systemFont(12);',
-    '  when.textColor = new Color("#6b7280");',
-    '  when.centerAlignText();',
-    '}',
-    'if (!data || !data.me) {',
-    '  const t = w.addText("💛 allHours");',
-    '  t.font = Font.boldSystemFont(20); t.centerAlignText();',
-    '  const s = w.addText(loadError ? "Could not load — open allHours, then try again" : "Open the app to reconnect");',
-    '  s.font = Font.systemFont(13); s.centerAlignText();',
-    '} else {',
-    '  const row = w.addStack();',
-    '  row.layoutHorizontally();',
-    '  row.centerAlignContent();',
-    '  await person(row, data.partner, "⏳");',
-    '  row.addSpacer(18);',
-    '  const heart = row.addText("💛");',
-    '  heart.font = Font.systemFont(22);',
-    '  row.addSpacer(18);',
-    '  await person(row, data.me, "💭");',
-    '}',
-    'if (config.runsInWidget) Script.setWidget(w);',
-    'else await w.presentMedium();',
-    'Script.complete();',
-  ].join('\n');
-}
-$('widgetBtn').onclick = () => $('widgetModal').classList.remove('hidden');
-$('widgetBtnHome').onclick = () => {
-  if (!roomId && mySpaces.length) roomId = mySpaces[mySpaces.length - 1];
-  if (!roomId) { toast('Open or create a space first'); return; }
-  $('widgetModal').classList.remove('hidden');
-};
-$('widgetCancelBtn').onclick = () => $('widgetModal').classList.add('hidden');
-$('copyWidgetBtn').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(widgetScript());
-    toast('Widget script copied 📱');
-  } catch (_) { toast('Copy failed — try again'); }
 };
 
 // ----- notifications / push -----
