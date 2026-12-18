@@ -190,19 +190,6 @@
   <div class="card">
     <div id="newSpaceTitle">Create a new space</div>
     <p class="hint">First choose how you look in this space:</p>
-    <div>Make your own character ✨</div>
-    <p class="hint">Upload up to 10 photos of you. We’ll turn them into your own
-      Memoji-style character with a full set of faces. Photos are used only to
-      create your character and are not stored.</p>
-    <label class="uploadbtn" for="photoInput">📷 Upload photos</label>
-    <input id="photoInput" type="file" accept="image/*" multiple class="hidden">
-    <div id="photoPreviews"></div>
-    <button class="primary hidden" id="genPackBtn">Create my character ✨</button>
-    <div id="packPreview" class="hidden">
-      <div id="packImgs"></div>
-      <button class="ghost" id="redoPackBtn">↻ Make it again</button>
-    </div>
-    <div class="or">— or use any emoji, free —</div>
     <div>Your emoji avatar</div>
     <p class="hint">Tap to choose from all emoji.</p>
     <div style="text-align:center"><button id="avatarEmojiBtn">😊</button></div>
@@ -354,74 +341,6 @@ $('avatarEmojiBtn').onclick = () => openEmojiPicker((e) => {
   avatarsEl.querySelectorAll('button').forEach(x => x.classList.remove('selected'));
 });
 
-// ----- make your own character from photos -----
-let photoData = [];
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = src;
-  });
-}
-async function fileToResizedDataUrl(file, max = 1024) {
-  const bmp = await createImageBitmap(file).catch(() => null);
-  const img = bmp || await loadImage(URL.createObjectURL(file));
-  const scale = Math.min(1, max / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.85);
-}
-$('photoInput').onchange = async (e) => {
-  const files = [...e.target.files].slice(0, 10 - photoData.length);
-  for (const f of files) {
-    try { photoData.push(await fileToResizedDataUrl(f)); } catch (_) {}
-  }
-  e.target.value = '';
-  $('photoPreviews').innerHTML = photoData.map(d => `<img src="${d}" alt="">`).join('');
-  $('genPackBtn').classList.toggle('hidden', !photoData.length);
-  $('genPackBtn').textContent = `Create my character from ${photoData.length} photo${photoData.length > 1 ? 's' : ''} ✨`;
-};
-async function cropSheet(sheet, keys, cols, rows, pack) {
-  const img = await loadImage(sheet);
-  keys.forEach((key, i) => {
-    const w = img.width / cols, h = img.height / rows;
-    const c = document.createElement('canvas'); c.width = 320; c.height = 320;
-    c.getContext('2d').drawImage(img, (i % cols) * w + 4, Math.floor(i / cols) * h + 4, w - 8, h - 8, 0, 0, 320, 320);
-    pack[key] = c.toDataURL('image/jpeg', 0.82);
-  });
-}
-async function generatePack() {
-  const btn = $('genPackBtn');
-  btn.disabled = true; btn.textContent = 'Drawing your character… ✨ (about a minute)';
-  try {
-    const { sheets } = await api('/api/generate-pack', {
-      method: 'POST', body: JSON.stringify({ photos: photoData }),
-    });
-    const pack = {};
-    await cropSheet(sheets[0], ['base', 'busy', 'hungry', 'love'], 2, 2, pack);
-    await cropSheet(sheets[1], ['sleepy', 'free', 'happy', 'sad', 'sick', 'home', 'hug', 'morning', 'night'], 3, 3, pack);
-    myPack = pack;
-    localStorage.setItem('ah-pack', JSON.stringify(pack));
-    avatar = 'custom'; localStorage.setItem('is-avatar', avatar);
-    renderAvatars(); showPackPreview(); buildGrid();
-    if (roomId) syncMine();
-    toast('That’s you! 💛');
-  } catch (e) {
-    $('setupError').textContent = e.message === 'generation not set up'
-      ? 'Character creation is not switched on yet' : 'Could not create it — please try again';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Create my character ✨';
-  }
-}
-function showPackPreview() {
-  if (!myPack) return;
-  $('packPreview').classList.remove('hidden');
-  $('packImgs').innerHTML = ['base', ...STATUSES.map(s => s[0])]
-    .filter(k => myPack[k]).map(k => `<img src="${myPack[k]}" alt="${k}" title="${k}">`).join('');
-}
-$('genPackBtn').onclick = generatePack;
-$('redoPackBtn').onclick = generatePack;
-showPackPreview();
 async function syncMine() {
   if (!roomId) return;
   try {
@@ -444,7 +363,7 @@ if (inviteRoom) {
   jb.textContent = 'Join our space 💛';
   jb.style.width = '100%'; jb.style.padding = '16px'; jb.style.fontSize = '18px';
   document.querySelector('.sub').innerHTML =
-    'Your person invited you 💛<br>Make or pick your character, then join.';
+    'Your person invited you 💛<br>Choose your emoji, then join.';
 }
 
 $('createBtn').onclick = async () => {
