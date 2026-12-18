@@ -62,30 +62,38 @@
     box-shadow: 0 2px 8px rgba(0,0,0,.08);
   }
   .iconbtn.off { opacity: .45; }
-  .partner {
-    text-align: center; margin: 18px 0 6px; flex: 1;
-    display: flex; flex-direction: column; justify-content: center; align-items: center;
+  .duo {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin: 18px 0 16px; flex: 1; align-content: center; position: relative;
   }
-  .partner .who { font-size: 34px; }
-  .partner .big { font-size: 132px; line-height: 1.15; transition: opacity .6s; }
-  .partner .big.pop { animation: pop .35s ease; }
+  .duo .heart {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font-size: 26px; z-index: 2; filter: drop-shadow(0 2px 6px rgba(0,0,0,.18));
+  }
+  .person {
+    text-align: center; background: rgba(255,255,255,.55); backdrop-filter: blur(8px);
+    border-radius: 28px; padding: 16px 10px 12px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.07);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .person .who { font-size: 26px; min-height: 34px; display: flex; align-items: center; }
+  .person .big { font-size: 96px; line-height: 1.15; transition: opacity .6s; }
+  .person .big.pop { animation: pop .35s ease; }
   @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-  .partner .when { color: #6b7280; font-size: 15px; min-height: 20px; }
-  .mine { text-align: center; font-size: 22px; margin: 6px 0 14px; color: #374151; }
+  .person .when { color: #6b7280; font-size: 14px; min-height: 19px; margin-top: 6px; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .grid button { font-size: 40px; padding: 12px 0; border-radius: 20px; }
   .grid button img, .avatars button img {
     width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; display: block;
   }
   .grid button.has-img, .avatars button.has-img { padding: 4px; }
-  .partner .big img {
-    width: min(58vw, 280px); aspect-ratio: 1; object-fit: cover;
-    border-radius: 32px; box-shadow: 0 14px 34px rgba(0,0,0,.14); display: block;
+  .person .big img {
+    width: min(38vw, 190px); aspect-ratio: 1; object-fit: cover;
+    border-radius: 24px; box-shadow: 0 12px 28px rgba(0,0,0,.13); display: block;
   }
-  .partner .who img, .mine img {
-    width: 40px; height: 40px; object-fit: cover; border-radius: 50%; vertical-align: middle;
+  .person .who img {
+    width: 34px; height: 34px; object-fit: cover; border-radius: 50%; vertical-align: middle;
   }
-  .mine img.status-img { width: 52px; height: 52px; border-radius: 14px; }
   .toast {
     position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
     background: #1f2937; color: #fff; padding: 12px 20px; border-radius: 999px;
@@ -154,12 +162,19 @@
     <button class="iconbtn" id="shareBtn" title="Invite your person">🔗</button>
     <button class="iconbtn off" id="bellBtn" title="Notifications">🔔</button>
   </div>
-  <div class="partner">
-    <div class="who" id="partnerWho">⏳</div>
-    <div class="big" id="partnerBig">💭</div>
-    <div class="when" id="partnerWhen"></div>
+  <div class="duo">
+    <div class="person">
+      <div class="who" id="partnerWho">⏳</div>
+      <div class="big" id="partnerBig">💭</div>
+      <div class="when" id="partnerWhen"></div>
+    </div>
+    <div class="heart">💛</div>
+    <div class="person">
+      <div class="who" id="myWho">💭</div>
+      <div class="big" id="myBig">💭</div>
+      <div class="when" id="myWhen"></div>
+    </div>
   </div>
-  <div class="mine" id="mine"></div>
   <div class="grid" id="grid"></div>
 </section>
 
@@ -429,9 +444,13 @@ function render() {
     if (avatar !== me.avatar) { avatar = me.avatar; buildGrid(); }
     const myImg = memberStatusImg(me);
     const myBase = memberBaseImg(me);
-    $('mine').innerHTML = myImg
-      ? `<img src="${myBase}" alt=""> <img class="status-img" src="${myImg}" alt="">`
-      : `${me.avatar} ${me.status ? (EMOJI[me.status] || '💛') : '💭'}`;
+    $('myWho').innerHTML = myBase ? `<img src="${myBase}" alt="">` : me.avatar;
+    const myBig = $('myBig');
+    if (myImg) myBig.innerHTML = `<img src="${myImg}" alt="">`;
+    else myBig.textContent = me.status ? (EMOJI[me.status] || '💛') : '💭';
+    const myAgeHrs = me.statusAt ? (Date.now() - me.statusAt) / 3600000 : 0;
+    myBig.style.opacity = !me.status ? 0.5 : myAgeHrs < 1 ? 1 : myAgeHrs < 3 ? 0.75 : 0.45;
+    $('myWhen').textContent = me.status ? ago(me.statusAt) : '';
     grid.querySelectorAll('button').forEach(b =>
       b.classList.toggle('selected', b.dataset.status === me.status));
   }
