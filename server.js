@@ -279,6 +279,34 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, roomView(rooms[id], userId));
     }
 
+    if (p === '/api/widget' && req.method === 'GET') {
+      // Small read-only summary for a home-screen widget (Scriptable).
+      const room = rooms[url.searchParams.get('room') || ''];
+      const userId = url.searchParams.get('user') || '';
+      if (!room || !room.members[userId]) return sendJson(res, 403, { error: 'not a member' });
+      const origin = 'https://' + (req.headers.host || 'instant-status.onrender.com');
+      const summarise = (m) => {
+        if (!m) return null;
+        let emoji = null, imageUrl = null;
+        if (m.status && STATUS_EMOJI[m.status]) {
+          emoji = STATUS_EMOJI[m.status];
+          if (m.avatar === 'me') imageUrl = origin + '/characters/' + m.status + '.webp';
+        } else if (m.status && m.status.startsWith('custom:')) {
+          const c = (m.custom || []).find(x => x.id === m.status.slice(7));
+          if (c) { emoji = c.emoji || null; imageUrl = c.imageUrl || null; }
+        }
+        return {
+          avatar: ['me', 'custom'].includes(m.avatar) ? '💛' : m.avatar,
+          emoji, imageUrl, statusAt: m.statusAt,
+        };
+      };
+      const partnerId = Object.keys(room.members).find(id => id !== userId);
+      return sendJson(res, 200, {
+        me: summarise(room.members[userId]),
+        partner: partnerId ? summarise(room.members[partnerId]) : null,
+      });
+    }
+
     if (p === '/api/gif-search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
       if (!q) return sendJson(res, 400, { error: 'type something to search' });

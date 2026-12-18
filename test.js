@@ -107,6 +107,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       { userId: 'user-aaaa-1111', label: 'tired', imageUrl: gifSearch.results[0].full });
     check('searched GIF can be added', gifUrlAdd.status === 201 && !!gifUrlAdd.data.item.imageUrl);
 
+    const widget = await fetch(BASE + `/api/widget?room=${roomId}&user=user-bbbb-2222`).then(r => r.json());
+    check('widget summary shows both people', !!widget.me && !!widget.partner && !!widget.partner.emoji);
+
     const state = await api(`/api/rooms/${roomId}/state?userId=user-bbbb-2222`);
     const partner = state.data.members.find(m => m.id === 'user-aaaa-1111');
     check('state shows partner custom status + face', partner.status.startsWith('custom:') && partner.custom.length === 4 && !!partner.statusAt);
