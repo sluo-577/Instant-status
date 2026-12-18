@@ -267,7 +267,7 @@
     <p class="hint" style="text-align:left">
       1. Install the free <b>Scriptable</b> app from the App Store.<br>
       2. Tap <b>Copy widget script</b> below.<br>
-      3. Open Scriptable → <b>＋</b> → paste → name it <b>allHours</b> → Done.<br>
+      3. Open Scriptable → <b>＋</b> → paste → name it <b>allHours</b> → tap <b>▶</b> to preview it → Done.<br>
       4. Long-press your Home Screen → <b>＋</b> → Scriptable → medium widget → Add.<br>
       5. Long-press the widget → Edit Widget → Script: <b>allHours</b>.<br><br>
       The widget shows both statuses side by side and refreshes every few
@@ -691,7 +691,8 @@ function widgetScript() {
     'const API = ' + JSON.stringify(api) + ';',
     'const APP = ' + JSON.stringify(location.origin) + ';',
     'let data = null;',
-    'try { data = await new Request(API).loadJSON(); } catch (e) {}',
+    'let loadError = "";',
+    'try { const req = new Request(API); req.timeoutInterval = 20; data = await req.loadJSON(); } catch (e) { loadError = String(e); }',
     'const w = new ListWidget();',
     'const grad = new LinearGradient();',
     'grad.colors = [new Color("#fff7ed"), new Color("#ffe4e6")];',
@@ -734,7 +735,7 @@ function widgetScript() {
     'if (!data || !data.me) {',
     '  const t = w.addText("💛 allHours");',
     '  t.font = Font.boldSystemFont(20); t.centerAlignText();',
-    '  const s = w.addText("Open the app to reconnect");',
+    '  const s = w.addText(loadError ? "Could not load — open allHours, then try again" : "Open the app to reconnect");',
     '  s.font = Font.systemFont(13); s.centerAlignText();',
     '} else {',
     '  const row = w.addStack();',
