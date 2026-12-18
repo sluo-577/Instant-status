@@ -152,29 +152,29 @@
   .spacerow .spacebtn { flex: 1; }
   .delbtn { border: 0; background: #fff; border-radius: 20px; padding: 0 16px;
     font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
-  /* returning user: two small options under the spaces —
+  /* returning user: two small, aligned options under the spaces —
      create a space (with your emoji) or join one with a code */
   #newSpaceCard.compact { padding: 12px 14px; margin-top: 14px; box-shadow: none;
     background: transparent; text-align: center;
-    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
-  #newSpaceCard.compact .joinrow { flex-basis: 100%; }
-  #newSpaceCard.compact #setupError { flex-basis: 100%; }
+    display: grid; grid-template-columns: 52px 1fr; gap: 10px;
+    width: min(340px, 100%); margin-left: auto; margin-right: auto; align-items: stretch; }
   #newSpaceCard.compact #newSpaceTitle,
   #newSpaceCard.compact .hint,
   #newSpaceCard.compact .avatars,
   #newSpaceCard.compact .avatarlabel { display: none; }
-  #newSpaceCard.compact #avatarEmojiBtn { width: 46px; height: 40px; font-size: 23px;
-    border-radius: 12px; vertical-align: middle; margin-right: 8px; }
-  #newSpaceCard.compact #createBtn { width: auto; display: inline-block;
+  #newSpaceCard.compact #avatarEmojiBtn { width: 52px; height: 44px; font-size: 24px;
+    border-radius: 14px; }
+  #newSpaceCard.compact #createBtn { width: 100%; height: 44px;
     background: #fff; color: #374151; font-size: 15px; font-weight: 600;
-    padding: 10px 18px; margin: 0; border: 2px solid #f9a8d4; border-radius: 999px;
-    box-shadow: 0 4px 12px rgba(0,0,0,.06); vertical-align: middle; }
-  #newSpaceCard.compact .joinrow { display: flex; justify-content: center;
-    align-items: center; gap: 8px; margin-top: 10px; }
-  #newSpaceCard.compact #joinCode { width: 150px; padding: 9px 12px; font-size: 15px;
-    border-radius: 999px; }
-  #newSpaceCard.compact #joinBtn { padding: 9px 18px; font-size: 15px; font-weight: 600;
-    background: #fff; color: #374151; border: 2px solid #e5e7eb; border-radius: 999px; }
+    padding: 0 18px; margin: 0; border: 2px solid #f9a8d4; border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06); }
+  #newSpaceCard.compact .joinrow { display: contents; }
+  #newSpaceCard.compact #joinCode { width: 100%; height: 44px; padding: 0 14px;
+    font-size: 15px; border-radius: 999px; text-align: center; box-sizing: border-box; }
+  #newSpaceCard.compact #joinBtn { width: 100%; height: 44px; padding: 0 18px;
+    font-size: 15px; font-weight: 600; background: #fff; color: #374151;
+    border: 2px solid #e5e7eb; border-radius: 999px; }
+  #newSpaceCard.compact #setupError { grid-column: 1 / -1; }
   #avatarEmojiInput {
     width: 110px; border: 2px solid #e5e7eb; border-radius: 16px; padding: 10px;
     font-size: 34px; text-align: center; background: #fff;
