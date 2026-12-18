@@ -294,7 +294,8 @@
 
 <div id="emojiModal" class="hidden">
   <div class="card">
-    <div style="font-size:19px;font-weight:600">Choose emoji</div>
+    <div style="font-size:19px;font-weight:600" id="emojiPickerTitle">Choose emoji</div>
+    <p class="hint" id="emojiPickerHint"></p>
     <input id="emojiSearch" placeholder="Search emoji… e.g. cat" autocomplete="off">
     <div class="emojicats" id="emojiCats"></div>
     <div id="emojiGrid"></div>
@@ -376,7 +377,7 @@ $('avatarEmojiBtn').onclick = () => openEmojiPicker((e) => {
   avatar = e; localStorage.setItem('is-avatar', e);
   $('avatarEmojiBtn').textContent = e;
   avatarsEl.querySelectorAll('button').forEach(x => x.classList.remove('selected'));
-});
+}, 'Choose your profile emoji', 'This emoji is you — your person will see it as your face in the space.');
 
 async function syncMine() {
   if (!roomId) return;
@@ -587,7 +588,7 @@ async function addCustom(payload) {
     $('moodError').textContent = e.message;
   }
 }
-$('emojiGoBtn').onclick = () => openEmojiPicker((e) => addCustom({ emoji: e, label: e }));
+$('emojiGoBtn').onclick = () => openEmojiPicker((e) => addCustom({ emoji: e, label: e }), 'Choose a status emoji', 'This becomes a status you can tap and send.');
 async function gifSearch() {
   const q = $('gifSearchInput').value.trim();
   if (!q) return;
@@ -779,7 +780,9 @@ function renderEmojiGrid() {
   grid.appendChild(frag);
   if (!shown) grid.innerHTML = '<p class="hint">No emoji found</p>';
 }
-function openEmojiPicker(cb) {
+function openEmojiPicker(cb, title, hint) {
+  $('emojiPickerTitle').textContent = title || 'Choose emoji';
+  $('emojiPickerHint').textContent = hint || '';
   emojiPickCallback = cb;
   $('emojiSearch').value = '';
   const cats = $('emojiCats');
