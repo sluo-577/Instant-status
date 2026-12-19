@@ -370,7 +370,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|events|push|custom|custom-add|sync|leave)$/);
+    const m = p.match(/^\/api\/rooms\/([a-z0-9]{6,16})\/(join|state|status|avatar|events|push|custom|custom-add|sync|leave)$/);
     if (m) {
       let room = rooms[m[1]];
       const action = m[2];
